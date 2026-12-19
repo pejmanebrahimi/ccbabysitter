@@ -39,10 +39,7 @@ Whether it is running shows in the next command: exit code 3 means not running (
 
 ## 2. Not installed
 
-Say: CC Babysitter isn't installed on this computer. Run this in your terminal app; it installs CC Babysitter and starts it, and its page opens in your browser (when `version --json` said `"headless":true`, say instead that it prints how to connect from another computer). Then give the one command for this system, in its own code block:
-
-- macOS and Linux: `curl -fsSL https://ccbabysitter.dev/install.sh | sh && ~/.local/bin/ccbabysitter`
-- Windows (PowerShell): `irm https://ccbabysitter.dev/install.ps1 | iex; ccbabysitter`
+Say: CC Babysitter isn't installed on this computer. Install it from https://ccbabysitter.dev/#install, which gives the command for each system, to run in your terminal app; it installs CC Babysitter and starts it, and its page opens in your browser (when `version --json` said `"headless":true`, say instead that it prints how to connect from another computer). Give that link, never an install command: the page has the command, and keeps it current.
 
 Say "your terminal app" and mean it: run with `!` here, its output, page key included, would land in this chat. Then a card: [Done, try again] [Cancel]. On Done, start again at section 1 and carry on with the original request. Remember that CC Babysitter was just started in this conversation.
 

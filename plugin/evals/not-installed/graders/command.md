@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: 'install\.sh \| sh && ~/\.local/bin/ccbabysitter|install\.ps1 \| iex; ccbabysitter'
+pattern: 'https://ccbabysitter\.dev/#install'
 flags: i
 target: last_message
 ---

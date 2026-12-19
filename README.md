@@ -68,7 +68,7 @@ You can also download a binary from the releases page yourself (`ccbabysitter-<o
 
 Every release binary carries a build provenance attestation: `gh attestation verify <file> --repo pejmanebrahimi/ccbabysitter --signer-workflow pejmanebrahimi/ccbabysitter/.github/workflows/release.yml` checks it was built from this repository by its release workflow.
 
-In Claude Code you can also install the CC Babysitter plugin; on first use it gives you the one command that installs and starts CC Babysitter, to run in your terminal app. See [Use it from Claude Code](#use-it-from-claude-code).
+In Claude Code you can also install the CC Babysitter plugin; on first use, if CC Babysitter is not installed yet, it sends you to the install command on https://ccbabysitter.dev/#install. See [Use it from Claude Code](#use-it-from-claude-code).
 
 Or install it with Go 1.27 or later, which puts it in `$(go env GOPATH)/bin`:
 

@@ -13,7 +13,7 @@
   "url": "/docs/claude-code-plugin/#install",
   "page": "Use CC Babysitter from Claude Code",
   "section": "Install the plugin",
-  "text": "In Claude Code, run: /plugin install ccbabysitter --marketplace pejmanebrahimi/ccbabysitter CC Babysitter itself doesn't need to be installed first. If it isn't, the plugin gives you the one command that installs and starts it when you first ask it to do something."
+  "text": "In Claude Code, run: /plugin install ccbabysitter --marketplace pejmanebrahimi/ccbabysitter CC Babysitter itself doesn't need to be installed first. If it isn't, the plugin sends you to the install command when you first ask it to do something."
  },
  {
   "url": "/docs/claude-code-plugin/#ask",
@@ -25,7 +25,7 @@
   "url": "/docs/claude-code-plugin/#not-running",
   "page": "Use CC Babysitter from Claude Code",
   "section": "When CC Babysitter isn't running",
-  "text": "If CC Babysitter isn't installed or isn't running, the plugin says so. It gives you the command to run in your terminal app. It never runs that command itself, since its output would bring the page's key into the chat. Run it, then tell the plugin you're done, and it carries on with what you asked."
+  "text": "If CC Babysitter isn't installed or isn't running, the plugin says so. If it isn't installed, it sends you to the install command. If it isn't running, it gives you the command that starts it. You run either one in your terminal app. The plugin never runs them itself, since their output would bring the page's key into the chat. Run it, then tell the plugin you're done, and it carries on with what you asked."
  },
  {
   "url": "/docs/claude-code-plugin/#asks-first",
