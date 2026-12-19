@@ -135,8 +135,9 @@ func TestPluginSaysWhereItWorksAndWhatItConnectsTo(t *testing.T) {
 			t.Errorf("the README's Privacy section does not name %s", want)
 		}
 	}
-	// The install scripts are what the plugin's install command runs, so
-	// every host they reach, and the releases they download, is named.
+	// The install scripts are what the install command on the page the
+	// plugin links runs, so every host they reach, and the releases they
+	// download, is named.
 	for _, script := range []string{"install.sh", "install.ps1"} {
 		body, err := os.ReadFile(filepath.Join(repoRoot, "scripts", script))
 		if err != nil {
@@ -432,6 +433,52 @@ func TestPluginShipsNoScripts(t *testing.T) {
 // The eval runner grants only commands by bare name, which find the fake
 // first on PATH. A path into the home folder would reach a real
 // ccbabysitter if the eval sandbox ever let it through.
+// Anthropic's plugin directory refuses a plugin that hands out a download
+// and run that is not pinned to a version and checksum, so the plugin links
+// the install page, which has the command, and gives no command itself.
+func TestPluginGivesNoInstallCommand(t *testing.T) {
+	install := regexp.MustCompile(`install\.(sh|ps1)|\|\s*(sh|bash|zsh|iex)\b|\bcurl\b|\birm\b|Invoke-RestMethod|Invoke-Expression`)
+	err := filepath.WalkDir(pluginDir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if path == filepath.Join(pluginDir, "evals", "results") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if filepath.Ext(path) == ".png" {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, m := range install.FindAllString(string(data), -1) {
+			t.Errorf("%s has %q, part of an install command", path, m)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	skill, err := os.ReadFile(filepath.Join(pluginDir, "skills", "babysit", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(skill), "https://ccbabysitter.dev/#install") {
+		t.Error("the skill does not link https://ccbabysitter.dev/#install")
+	}
+	site, err := os.ReadFile(filepath.Join(repoRoot, "site", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(site), `id="install"`) {
+		t.Error(`the site's home page has no id="install" for the skill's link`)
+	}
+}
+
 func TestEvalsNeverGrantARealBinary(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(repoRoot, "scripts", "plugin-evals.sh"))
 	if err != nil {

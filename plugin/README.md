@@ -10,7 +10,7 @@ CC Babysitter is an independent open-source project. It is not made by, affiliat
 
 In Claude Code: `/plugin install ccbabysitter --marketplace pejmanebrahimi/ccbabysitter`
 
-If CC Babysitter itself is not installed yet, the plugin gives you the one command that installs and starts it.
+If CC Babysitter itself is not installed yet, the plugin sends you to https://ccbabysitter.dev/#install, which gives the one command that installs and starts it.
 
 ## Use
 
@@ -29,7 +29,7 @@ After asking you on a card: `ccbabysitter stop`, `ccbabysitter settings` changes
 
 On macOS it also runs `pmset -g batt`, once in a conversation, to see whether the computer is a laptop, so it can mention that closing the lid makes the computer sleep. Its output has no serial number.
 
-When CC Babysitter is not installed or not running, the plugin shows you the command that installs or starts it, for you to run in your terminal app. It never runs that command itself.
+When CC Babysitter is not installed, the plugin sends you to its install page; when it is not running, it shows you the command that starts it, for you to run in your terminal app. It never installs or starts CC Babysitter itself.
 
 It never runs a command whose output carries the page's key, so the key never enters your chat.
 
@@ -47,7 +47,7 @@ CC Babysitter reads Claude Code's own local files and never writes to them:
 
 ## Privacy
 
-CC Babysitter has no telemetry and no account, and collects nothing. The plugin's commands talk only to CC Babysitter on `127.0.0.1`, where its page is served too. A session CC Babysitter starts or brings back is an ordinary Claude Code session that connects to Anthropic, usually with Remote Control on, so you can reach it from your Claude account. The only downloads are installing and updating CC Babysitter, with a command you run yourself; the plugin shows it when CC Babysitter is not installed. That command fetches the install script from ccbabysitter.dev, then the release and its `checksums.txt` from https://github.com/pejmanebrahimi/ccbabysitter/releases.
+CC Babysitter has no telemetry and no account, and collects nothing. The plugin's commands talk only to CC Babysitter on `127.0.0.1`, where its page is served too. A session CC Babysitter starts or brings back is an ordinary Claude Code session that connects to Anthropic, usually with Remote Control on, so you can reach it from your Claude account. The only downloads are installing and updating CC Babysitter, with a command you run yourself, from https://ccbabysitter.dev/#install; the plugin links that page when CC Babysitter is not installed. That command fetches the install script from ccbabysitter.dev, then the release and its `checksums.txt` from https://github.com/pejmanebrahimi/ccbabysitter/releases.
 
 ## Help
 
