@@ -33,6 +33,12 @@ func TestOfThisProcess(t *testing.T) {
 	if !ok || len(strings.Fields(id)) != 2 {
 		t.Fatalf("Of = %q, %v; want a boot id and a tick count", id, ok)
 	}
+	boot, _ := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	stat, _ := os.ReadFile("/proc/self/stat")
+	ticks, _ := startTicks(string(stat))
+	if want := strings.TrimSpace(string(boot)) + " " + ticks; id != want {
+		t.Fatalf("Of = %q, want %q from /proc", id, want)
+	}
 	if again, _ := Of(os.Getpid()); again != id {
 		t.Fatalf("Of changed between two reads: %q then %q", id, again)
 	}

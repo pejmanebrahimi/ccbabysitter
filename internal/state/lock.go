@@ -28,7 +28,9 @@ func identityPath(dir string) string { return filepath.Join(dir, "ccbabysitter.l
 var identityOf func(pid int) (string, bool)
 
 // pidAlive is replaced at wiring time with a real process check, so this
-// package stays free of any process-inspection dependency.
+// package stays free of the process-inspection library; it only reads
+// /proc files itself, through startid, once UseRealProcessChecks wires
+// that in.
 var pidAlive = func(pid int, createMs int64) bool { return true }
 
 // beforeStaleRemove runs between reading a stale lock file and removing
@@ -157,8 +159,9 @@ func Holder(dir string) (pid int, createMs int64, ok bool) {
 }
 
 // IsHeld reports whether a lock file exists and its recorded process is
-// still alive. A file that does not parse as "<pid> <createMs>" is treated
-// as stale, not held.
+// still alive, by its creation time or, on Linux with the real checks
+// wired in, by its start identity. A file that does not parse as "<pid>
+// <createMs>" is treated as stale, not held.
 func IsHeld(dir string) bool {
 	_, held := readLock(lockPath(dir))
 	return held

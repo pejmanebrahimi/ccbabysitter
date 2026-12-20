@@ -158,6 +158,10 @@ func TestLockHeldThroughAClockStepByTheStartIdentity(t *testing.T) {
 	if _, err := Acquire(dir, 1000); err == nil {
 		t.Fatal("a second copy must not take the lock")
 	}
+	current = "boot-a 5678" // the same boot, another process on that pid
+	if IsHeld(dir) {
+		t.Fatal("a process that started at another tick does not hold the lock")
+	}
 	current = "boot-b 1234" // another boot
 	if IsHeld(dir) {
 		t.Fatal("a start identity from another boot does not hold the lock")
