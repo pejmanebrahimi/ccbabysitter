@@ -3,6 +3,7 @@ package state
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"testing"
 )
@@ -42,14 +43,23 @@ func TestActivityIsKeptAcrossRestarts(t *testing.T) {
 // file is kept from growing without end.
 func TestActivityKeepsTheNewest500(t *testing.T) {
 	dir := t.TempDir()
-	l, _ := NewLog(dir)
+	l, err := NewLog(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i := 0; i < 1300; i++ {
 		l.Info("", "line "+strconv.Itoa(i))
 	}
-	again, _ := NewLog(dir)
+	again, err := NewLog(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
 	got := again.Recent(1000, "")
-	if len(got) != 500 || got[0].Message != "line 800" || got[499].Message != "line 1299" {
-		t.Fatalf("want lines 800 to 1299, got %d from %q to %q", len(got), got[0].Message, got[len(got)-1].Message)
+	if len(got) != 500 {
+		t.Fatalf("want 500 entries, got %d", len(got))
+	}
+	if got[0].Message != "line 800" || got[499].Message != "line 1299" {
+		t.Fatalf("want lines 800 to 1299, got %q to %q", got[0].Message, got[499].Message)
 	}
 	data, _ := os.ReadFile(filepath.Join(dir, "activity.jsonl"))
 	if lines := countLines(data); lines > 1000 {
@@ -86,4 +96,45 @@ func countLines(b []byte) int {
 		}
 	}
 	return n
+}
+
+// The first start of this version, after one that kept Activity in memory
+// only, brings the history in from log.txt, debugging lines left out, and
+// writes activity.jsonl from then on.
+func TestActivityComesInFromAnOlderLogOnce(t *testing.T) {
+	dir := t.TempDir()
+	old := "2026-12-19 10:00:00 INFO  CC Babysitter 0.14.0 start, pid 7\n" +
+		"2026-12-19 10:01:00 DEBUG api: resuming: agents listed nothing\n" +
+		"2026-12-19 10:01:01 INFO  api: resumed as background 1a2b3c4d. Remote Control is on. [automatic: the background copy ended]\n" +
+		"not a log line\n" +
+		"2026-12-19 10:02:00 INFO  quit\n"
+	if err := os.WriteFile(filepath.Join(dir, "log.txt"), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l, err := NewLog(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := l.Recent(10, "")
+	if len(got) != 3 {
+		t.Fatalf("want the 3 lines Activity showed, got %+v", got)
+	}
+	if e := got[1]; !e.Automatic || e.Reason != "the background copy ended" || e.Message != "api: resumed as background 1a2b3c4d. Remote Control is on." {
+		t.Fatalf("the automatic line did not come in as it was: %+v", e)
+	}
+	l.Info("", "CC Babysitter 0.15.0 start")
+	again, err := NewLog(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(again.Recent(10, "")); n != 4 {
+		t.Fatalf("after the next restart, want the 3 old lines and the new start, got %d", n)
+	}
+	fi, err := os.Stat(filepath.Join(dir, "activity.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Fatalf("activity.jsonl mode %v, want 0600", fi.Mode().Perm())
+	}
 }

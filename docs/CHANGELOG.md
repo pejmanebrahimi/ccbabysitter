@@ -4,7 +4,7 @@ Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 publish
 
 ## 0.15.0 (2026-12-20)
 
-- Changed: Activity keeps its newest 500 entries in the state folder, in `activity.jsonl`, so the page and `ccbabysitter activity` show what happened before a restart or an upgrade, with the stop and start lines in between (#14).
+- Changed: Activity keeps its newest 500 entries in the state folder, in `activity.jsonl`, so the page and `ccbabysitter activity` show what happened before a restart or an upgrade, with the stop and start lines in between. The first start after upgrading brings the earlier entries in from `log.txt` (#14).
 - Added: a card warning (won't come back, Remote Control off, Stuck, not responding) and an Activity line about something CC Babysitter did by itself link to their entry in the docs' troubleshooting page with Why? (#36).
 - Changed: on a machine with wget and no curl, `install.sh` now stops, and installs nothing, when the download is redirected to an address that is not https://, as it already did with curl, or when its wget does not show the redirects, as wget2 does with -q (#9).
 - Fixed: on a Linux machine whose clock steps by minutes after boot, such as one without a hardware clock, a running CC Babysitter could take its own lock for a stale one: the commands said it was not running, and a second copy could start. Beside the lock it now also records the boot id and the process's start in ticks since boot, which a clock step leaves alone (#155).
