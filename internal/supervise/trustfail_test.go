@@ -200,7 +200,8 @@ func TestAConversationGoneFromDiskEndsTheRescueAtOnce(t *testing.T) {
 		case a == "agents --json":
 			return "[]", nil
 		case strings.HasPrefix(a, "--bg --resume"):
-			return "The saved conversation is no longer on disk, so there is nothing to resume.", errors.New("exit status 1")
+			// The CLI's own words, as Claude Code 2.1.345 prints them.
+			return "This session's saved conversation is no longer on disk (it ended while the background service was off, and old transcripts are cleaned up), so there is nothing to resume.", errors.New("exit status 1")
 		}
 		return "", nil
 	})
@@ -221,7 +222,7 @@ func TestAConversationGoneFromDiskEndsTheRescueAtOnce(t *testing.T) {
 	said := 0
 	for _, e := range f.d.Log.Recent(20, "") {
 		if e.Automatic && e.Reason == GoneFromDiskReason && e.Session == "demo-a9" &&
-			e.Message == "demo-a9 cannot come back: its saved conversation is no longer on disk, so it is no longer babysat." {
+			e.Message == "demo-a9 cannot come back: the claude CLI says its saved conversation is no longer on disk, so it is no longer babysat." {
 			said++
 		}
 	}

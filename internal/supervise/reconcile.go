@@ -326,7 +326,7 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 	// A saved conversation gone from disk does not come back either, and
 	// there is nothing the person can do on the card, so the babysitting
 	// ends at the first such answer, as for a session with nothing saved.
-	if conversationGone(res.Message) {
+	if res.ConversationGone {
 		s.endGone(w.SessionID, label)
 		return true, true
 	}
@@ -490,7 +490,7 @@ func (s *Supervisor) endGone(id, label string) {
 	s.removeWatch(id)
 	delete(s.absent, id)
 	delete(s.backoffUntil, id)
-	s.logAuto(label, GoneFromDiskReason, label+" cannot come back: its saved conversation is no longer on disk, so it is no longer babysat.")
+	s.logAuto(label, GoneFromDiskReason, label+" cannot come back: the claude CLI says its saved conversation is no longer on disk, so it is no longer babysat.")
 }
 
 // trustRefused reports whether a resume's answer is the CLI refusing to run
