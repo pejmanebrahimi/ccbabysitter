@@ -7,12 +7,23 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"ccbabysitter.dev/ccbabysitter/internal/startid"
 )
 
 // Lock represents this process holding the single-instance lock.
-type Lock struct{ path string }
+type Lock struct{ path, dir string }
 
 func lockPath(dir string) string { return filepath.Join(dir, "ccbabysitter.lock") }
+
+// identityPath is the file beside the lock that names the holder in a way
+// the wall clock does not move, where the system allows it. It is kept
+// apart from the lock, whose "<pid> <createMs>" every version reads.
+func identityPath(dir string) string { return filepath.Join(dir, "ccbabysitter.lock.id") }
+
+// identityOf names a process in a way the wall clock does not move. Tests
+// replace it.
+var identityOf = startid.Of
 
 // pidAlive is replaced at wiring time with a real process check, so this
 // package stays free of any process-inspection dependency.
@@ -37,7 +48,14 @@ func Acquire(dir string, createMs int64) (*Lock, error) {
 		if err == nil {
 			_, _ = f.WriteString(fmt.Sprintf("%d %d", os.Getpid(), createMs))
 			_ = f.Close()
-			return &Lock{path: p}, nil
+			// Best effort: without it, the creation time alone decides, as
+			// before.
+			if id, ok := identityOf(os.Getpid()); ok {
+				_ = os.WriteFile(identityPath(dir), []byte(fmt.Sprintf("%d %s", os.Getpid(), id)), fileMode)
+			} else {
+				_ = os.Remove(identityPath(dir))
+			}
+			return &Lock{path: p, dir: dir}, nil
 		}
 		if !errors.Is(err, os.ErrExist) {
 			return nil, err
@@ -82,7 +100,11 @@ func fileExists(path string) bool {
 
 // readLock returns the raw contents of the lock file and whether the
 // process it names is still alive. A file that cannot be read, or that
-// does not parse as "<pid> <createMs>", is not held by anyone.
+// does not parse as "<pid> <createMs>", is not held by anyone. A process
+// whose creation time no longer matches still holds the lock when the
+// identity file beside it names the same pid with the start identity that
+// process has now: a clock that stepped after boot moves a creation time
+// read on Linux, but not the boot id or the ticks since boot.
 func readLock(path string) (data []byte, held bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -100,7 +122,21 @@ func readLock(path string) (data []byte, held bool) {
 	if err != nil {
 		return data, false
 	}
-	return data, pidAlive(pid, createMs)
+	if pidAlive(pid, createMs) {
+		return data, true
+	}
+	return data, sameIdentity(filepath.Dir(path), pid)
+}
+
+// sameIdentity reports whether dir's identity file names pid with the
+// start identity pid has now.
+func sameIdentity(dir string, pid int) bool {
+	saved, err := os.ReadFile(identityPath(dir))
+	if err != nil {
+		return false
+	}
+	now, ok := identityOf(pid)
+	return ok && strings.TrimSpace(string(saved)) == fmt.Sprintf("%d %s", pid, now)
 }
 
 // Holder names the process that holds dir's lock, by its pid and creation
@@ -125,7 +161,12 @@ func IsHeld(dir string) bool {
 }
 
 // Release removes the lock file.
-func (l *Lock) Release() { _ = os.Remove(l.path) }
+func (l *Lock) Release() {
+	_ = os.Remove(l.path)
+	if l.dir != "" {
+		_ = os.Remove(identityPath(l.dir))
+	}
+}
 
 // SetPIDChecker wires the real process-and-creation-time check used by IsHeld.
 func SetPIDChecker(f func(pid int, createMs int64) bool) { pidAlive = f }
