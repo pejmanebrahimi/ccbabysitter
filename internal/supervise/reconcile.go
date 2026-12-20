@@ -153,6 +153,7 @@ func (s *Supervisor) countAbsence(snap observe.Snapshot) {
 			s.lastHost[w.SessionID] = watchedHost(w, running)
 			delete(s.causes, w.SessionID)
 			delete(s.announced, w.SessionID)
+			delete(s.wentUnseen, w.SessionID)
 			continue
 		}
 		switch s.absent[w.SessionID] {

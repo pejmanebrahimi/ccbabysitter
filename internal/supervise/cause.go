@@ -48,6 +48,11 @@ func updateWords(was, now string) string {
 // Claude Desktop stayed up.
 const desktopKeptRunning = "the session ended while Claude Desktop kept running"
 
+// desktopPaused is the reason for sessions that went down in Claude
+// Desktop together while it stayed up: it pauses idle sessions to free
+// memory when the computer runs short, several in the same moment.
+const desktopPaused = "Claude Desktop paused several sessions at once, as it does to free memory"
+
 var versionPattern = regexp.MustCompile(`^[0-9]+(\.[0-9]+)+$`)
 
 // realVersion reports whether v is an actual version number rather than
@@ -88,6 +93,7 @@ func causeFor(host claude.Host, apps AppsNow, knownVersion string) string {
 // explains.
 const (
 	rankKeptRunning = 1 + iota
+	rankPaused
 	rankClosed
 	rankUpdated
 	rankRestarted
@@ -104,6 +110,8 @@ func desktopRank(reason string) int {
 		return rankUpdated
 	case reason == desktopClosed:
 		return rankClosed
+	case reason == desktopPaused:
+		return rankPaused
 	case reason == desktopKeptRunning:
 		return rankKeptRunning
 	}
@@ -113,7 +121,7 @@ func desktopRank(reason string) int {
 // groupable reports whether a reason closes several sessions at once, so
 // one line can name it for all of them.
 func groupable(reason string) bool {
-	return reason == computerRestarted || desktopRank(reason) >= rankClosed
+	return reason == computerRestarted || desktopRank(reason) >= rankPaused
 }
 
 // pendingDesktop is a desktop app that looked closed when sessions went
@@ -255,8 +263,14 @@ func (s *Supervisor) noteBoot() {
 // restart of the computer since the run before is told.
 func (s *Supervisor) explainExits(gone []state.Watch) {
 	apps := s.appsOnce()
+	woke := s.justWoke()
 	for _, w := range gone {
 		s.wentAt[w.SessionID] = s.deps.Now()
+		if woke {
+			s.wentUnseen[w.SessionID] = true
+		} else {
+			delete(s.wentUnseen, w.SessionID)
+		}
 		if at, ok := s.frozeStopped[w.SessionID]; ok {
 			delete(s.frozeStopped, w.SessionID)
 			if s.deps.Now().Sub(at) <= frozeCauseFor {
@@ -310,7 +324,12 @@ func (s *Supervisor) settlingDesktop(w state.Watch) bool {
 // decideDesktopCause looks at Claude Desktop once more before a session that
 // went down in it is brought back, and gives every session that went down
 // in it within Deps.DesktopSettle of this one the reason that explains the most,
-// so the sessions one quit took down are all told the same reason.
+// so the sessions one quit took down are all told the same reason. Several
+// that went down together while Desktop stayed up are told as the pause it
+// makes to free memory; one alone keeps the plain reason, since nothing
+// tells it apart from a crash. A session first seen gone just after the
+// computer woke may have ended at any time while it slept, so it is not
+// counted as going down together with another.
 func (s *Supervisor) decideDesktopCause(id string) {
 	rank := desktopRank(s.causes[id])
 	if rank == 0 {
@@ -328,12 +347,30 @@ func (s *Supervisor) decideDesktopCause(id string) {
 		return ok && desktopRank(s.causes[other]) > 0 && d < s.deps.DesktopSettle && d > -s.deps.DesktopSettle
 	}
 	best := s.causes[id]
+	n := 0
 	for other, reason := range s.causes {
-		if together(other) && desktopRank(reason) > desktopRank(best) {
+		if !together(other) {
+			continue
+		}
+		// Only a session seen gone twice is gone for sure: one missing from
+		// a single look may be back on the next.
+		if !s.wentUnseen[other] && s.absent[other] >= AbsentSweepsRequired {
+			n++
+		}
+		if desktopRank(reason) > desktopRank(best) {
 			best = reason
 		}
 	}
+	if best == desktopKeptRunning && n >= 2 && !s.wentUnseen[id] {
+		best = desktopPaused
+	}
 	for other := range s.causes {
+		// The pause is never written onto a session first seen gone just
+		// after a wake, which keeps the plain line; a reason that explains
+		// more still replaces its own.
+		if best == desktopPaused && s.wentUnseen[other] {
+			continue
+		}
 		if together(other) && s.causes[other] != best {
 			s.setCause(other, best)
 		}
@@ -389,6 +426,7 @@ func (s *Supervisor) rescued(id, reason string) {
 	s.versions[id] = versionNote{version: s.installedKnown(id)}
 	delete(s.causes, id)
 	delete(s.wentAt, id)
+	delete(s.wentUnseen, id)
 	delete(s.announced, id)
 	s.toldCause(reason)
 }
@@ -411,6 +449,7 @@ func (s *Supervisor) forget(id string) {
 	delete(s.lastHost, id)
 	delete(s.causes, id)
 	delete(s.wentAt, id)
+	delete(s.wentUnseen, id)
 	delete(s.announced, id)
 }
 
@@ -430,6 +469,11 @@ func (s *Supervisor) forgetGone() {
 	for id := range s.causes {
 		if s.find(id) == nil {
 			delete(s.causes, id)
+		}
+	}
+	for id := range s.wentUnseen {
+		if s.find(id) == nil {
+			delete(s.wentUnseen, id)
 		}
 	}
 	for id := range s.wentAt {
