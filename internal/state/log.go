@@ -1,6 +1,9 @@
 package state
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,16 +23,25 @@ type Entry struct {
 }
 
 // Log appends to log.txt (rolling at maxBytes, keeping the newest half) and
-// keeps the last 500 entries in memory as the activity feed. Subscribers
-// receive every entry written after they subscribe.
+// keeps the last 500 entries in memory as the activity feed. The feed is
+// also kept in activity.jsonl, one entry a line, so it starts where it left
+// off after a restart. Subscribers receive every entry written after they
+// subscribe.
 type Log struct {
 	path     string
-	maxBytes int64
-	mu       sync.Mutex
-	ring     []Entry
-	subs     map[int]chan Entry
-	nextSub  int
+	feedPath string
+	// feedLines is how many lines activity.jsonl holds, so it can be cut
+	// back to the newest activityKept once it reaches twice that.
+	feedLines int
+	maxBytes  int64
+	mu        sync.Mutex
+	ring      []Entry
+	subs      map[int]chan Entry
+	nextSub   int
 }
+
+// activityKept is how many entries the activity feed keeps.
+const activityKept = 500
 
 // NewLog opens (creating if needed) log.txt inside dir.
 func NewLog(dir string) (*Log, error) {
@@ -41,7 +53,65 @@ func NewLog(dir string) (*Log, error) {
 	// accounts on the machine; it holds session names and working
 	// directories, so it is tightened here rather than only on creation.
 	_ = os.Chmod(path, fileMode)
-	return &Log{path: path, maxBytes: 1 << 20, subs: map[int]chan Entry{}}, nil
+	l := &Log{path: path, feedPath: filepath.Join(dir, "activity.jsonl"), maxBytes: 1 << 20, subs: map[int]chan Entry{}}
+	l.ring, l.feedLines = readFeed(l.feedPath)
+	return l, nil
+}
+
+// readFeed reads back the newest activityKept entries of activity.jsonl and
+// how many lines it holds. A missing file, or lines that cannot be read,
+// only give fewer entries: they never stop a start.
+func readFeed(path string) ([]Entry, int) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, 0
+	}
+	var out []Entry
+	lines := 0
+	sc := bufio.NewScanner(bytes.NewReader(data))
+	sc.Buffer(make([]byte, 64*1024), 1<<20)
+	for sc.Scan() {
+		lines++
+		var e Entry
+		if json.Unmarshal(sc.Bytes(), &e) != nil || e.Time.IsZero() {
+			continue
+		}
+		out = append(out, e)
+	}
+	if len(out) > activityKept {
+		out = out[len(out)-activityKept:]
+	}
+	return out, lines
+}
+
+// keepFeed appends e to activity.jsonl, and once the file holds twice
+// activityKept lines, writes it again with the entries in memory only.
+// Losing it only means Activity starts emptier after a restart.
+func (l *Log) keepFeed(e Entry) {
+	b, err := json.Marshal(e)
+	if err != nil {
+		return
+	}
+	if l.feedLines+1 >= 2*activityKept {
+		var buf bytes.Buffer
+		for _, r := range l.ring {
+			if rb, err := json.Marshal(r); err == nil {
+				buf.Write(rb)
+				buf.WriteByte('\n')
+			}
+		}
+		if os.WriteFile(l.feedPath, buf.Bytes(), fileMode) == nil {
+			l.feedLines = len(l.ring)
+		}
+		return
+	}
+	f, err := os.OpenFile(l.feedPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	if err != nil {
+		return
+	}
+	_, _ = f.Write(append(b, '\n'))
+	_ = f.Close()
+	l.feedLines++
 }
 
 // Info records a routine message.
@@ -87,9 +157,10 @@ func (l *Log) write(e Entry) {
 		return
 	}
 	l.ring = append(l.ring, e)
-	if len(l.ring) > 500 {
-		l.ring = l.ring[len(l.ring)-500:]
+	if len(l.ring) > activityKept {
+		l.ring = l.ring[len(l.ring)-activityKept:]
 	}
+	l.keepFeed(e)
 	subs := make([]chan Entry, 0, len(l.subs))
 	for _, c := range l.subs {
 		subs = append(subs, c)
