@@ -4,6 +4,7 @@ Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 publish
 
 ## Unreleased
 
+- Added: a card warning (won't come back, Remote Control off, Stuck, not responding) and an Activity line that has an entry in the docs' troubleshooting page link to it with Why? (#36).
 - Changed: on a machine with wget and no curl, `install.sh` now stops, and installs nothing, when the download is redirected to a plain http:// address, as it already did with curl, or when its wget does not show the redirects, as wget2 does with -q (#9).
 - Fixed: on a Linux machine whose clock steps by minutes after boot, such as one without a hardware clock, a running CC Babysitter could take its own lock for a stale one: the commands said it was not running, and a second copy could start. Beside the lock it now also records the boot id and the process's start in ticks since boot, which a clock step leaves alone (#155).
 - Changed: when a session that had Remote Control comes back in the background without it, CC Babysitter tries once more: after 5 minutes it restarts the background copy with `claude respawn`, which keeps the conversation and its Remote Control link, and Activity says so. If Remote Control is still off 5 minutes after that, Activity and the card say how to switch it on (#152).
