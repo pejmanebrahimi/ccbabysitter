@@ -139,8 +139,10 @@ func sameIdentity(dir string, pid int) bool {
 	return ok && strings.TrimSpace(string(saved)) == fmt.Sprintf("%d %s", pid, now)
 }
 
-// Holder names the process that holds dir's lock, by its pid and creation
-// time, and ok is false when the lock is not held by a live process.
+// Holder names the process that holds dir's lock, by its pid and the
+// creation time its lock recorded, and ok is false when the lock is not
+// held by a live process. On Linux, after a clock step, that creation time
+// can differ from the one the process reads as now.
 func Holder(dir string) (pid int, createMs int64, ok bool) {
 	data, held := readLock(lockPath(dir))
 	if !held {
@@ -161,11 +163,13 @@ func IsHeld(dir string) bool {
 }
 
 // Release removes the lock file.
+// The identity file goes first: once the lock is gone, a new copy may
+// write an identity file of its own, which this must never remove.
 func (l *Lock) Release() {
-	_ = os.Remove(l.path)
 	if l.dir != "" {
 		_ = os.Remove(identityPath(l.dir))
 	}
+	_ = os.Remove(l.path)
 }
 
 // SetPIDChecker wires the real process-and-creation-time check used by IsHeld.

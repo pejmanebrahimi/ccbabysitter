@@ -13,7 +13,9 @@ func TestStartTicks(t *testing.T) {
 	if got, ok := startTicks(line); !ok || got != "987654" {
 		t.Fatalf("startTicks = %q, %v; want 987654, true", got, ok)
 	}
-	for _, bad := range []string{"", "4242 (x) S 1 2 3", "4242 no parens at all", "1 (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 abc 1"} {
+	zombie := strings.Replace(line, ") S ", ") Z ", 1)
+	dead := strings.Replace(line, ") S ", ") X ", 1)
+	for _, bad := range []string{zombie, dead, "", "4242 (x) S 1 2 3", "4242 no parens at all", "1 (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 abc 1"} {
 		if got, ok := startTicks(bad); ok {
 			t.Errorf("startTicks(%q) = %q, true; want false", bad, got)
 		}
