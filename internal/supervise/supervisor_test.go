@@ -2034,3 +2034,82 @@ func TestKeepAwakeCountsEveryBabysatSession(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// Archiving a session in Claude Desktop ends its process, which looks like
+// any other end. A babysat session that came from Desktop and whose record
+// there says it is archived was meant to go: its babysitting ends, with the
+// reason in Activity, and nothing is resumed. One whose record says it is
+// not archived, or that has no record to read, is brought back as before.
+func TestASessionArchivedInClaudeDesktopIsLetGo(t *testing.T) {
+	archived := "77777777-0000-4000-8000-000000000001"
+	kept := "77777777-0000-4000-8000-000000000002"
+	unknown := "77777777-0000-4000-8000-000000000003"
+	// Archived in Desktop's record, but babysat from a terminal: only a
+	// session that came from Desktop is judged by Desktop's record.
+	terminal := "77777777-0000-4000-8000-000000000004"
+	// Its only record cannot be parsed, which changes nothing.
+	broken := "77777777-0000-4000-8000-000000000005"
+	// Archived in Desktop's record, but already carried by a background
+	// copy: archiving the crashed row in Desktop says nothing about it.
+	carried := "77777777-0000-4000-8000-000000000006"
+	f := newFixture(t, func([]string) (string, error) { return "[]", nil })
+	f.d.DesktopSessionsDir = t.TempDir()
+	records := filepath.Join(f.d.DesktopSessionsDir, "acct", "org")
+	if err := os.MkdirAll(records, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"local_1.json": `{"cliSessionId":"` + archived + `","isArchived":true}`,
+		"local_2.json": `{"cliSessionId":"` + kept + `","isArchived":false}`,
+		"local_4.json": `{"cliSessionId":"` + terminal + `","isArchived":true}`,
+		"local_5.json": `{"cliSessionId":"` + broken + `","isArchived":tru`,
+		"local_6.json": `{"cliSessionId":"` + carried + `","isArchived":true}`,
+	} {
+		if err := os.WriteFile(filepath.Join(records, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{archived, kept, unknown, terminal, broken, carried} {
+		f.writeTranscript(t, "/home/dev/ws", id)
+	}
+	f.d.Obs.RefreshNow()
+	s, _, cancel := newSup(t, f)
+	defer cancel()
+	s.addWatchForTest(state.Watch{SessionID: archived, ShortID: "77777777", Name: "old-plan", Cwd: "/home/dev/ws",
+		OriginHost: claude.HostDesktop, PromiseState: "inplace"})
+	s.addWatchForTest(state.Watch{SessionID: kept, ShortID: "77777778", Cwd: "/home/dev/ws",
+		OriginHost: claude.HostDesktop, PromiseState: "inplace"})
+	s.addWatchForTest(state.Watch{SessionID: unknown, ShortID: "77777779", Cwd: "/home/dev/ws",
+		OriginHost: claude.HostDesktop, PromiseState: "inplace"})
+	s.addWatchForTest(state.Watch{SessionID: terminal, ShortID: "7777777a", Cwd: "/home/dev/ws",
+		OriginHost: claude.HostTerminal, PromiseState: "inplace"})
+	s.addWatchForTest(state.Watch{SessionID: broken, ShortID: "7777777b", Cwd: "/home/dev/ws",
+		OriginHost: claude.HostDesktop, PromiseState: "inplace"})
+	s.addWatchForTest(state.Watch{SessionID: carried, ShortID: "7777777c", Cwd: "/home/dev/ws",
+		OriginHost: claude.HostDesktop, PromiseState: "fallback", HasSavedOptions: true})
+
+	resumed := func(id string) bool { return strings.Contains(strings.Join(f.r.CallList(), "\n"), "--resume "+id) }
+	if !waitFor(t, f, func() bool {
+		return resumed(kept) && resumed(unknown) && resumed(terminal) && resumed(broken) && resumed(carried)
+	}) {
+		t.Fatalf("the sessions not archived are brought back: %v", f.r.CallList())
+	}
+	if resumed(archived) {
+		t.Fatalf("the archived session must not be resumed: %v", f.r.CallList())
+	}
+	for _, w := range s.View().Watches {
+		if w.SessionID == archived {
+			t.Fatalf("the archived session is no longer babysat: %+v", s.View().Watches)
+		}
+	}
+	found := 0
+	for _, e := range f.d.Log.Recent(50, "") {
+		if e.Automatic && e.Reason == ArchivedReason && e.Session == "old-plan" &&
+			e.Message == "old-plan was archived in Claude Desktop, so it is no longer babysat." {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Fatalf("letting it go is an automatic action and is explained once: %+v", f.d.Log.Recent(50, ""))
+	}
+}

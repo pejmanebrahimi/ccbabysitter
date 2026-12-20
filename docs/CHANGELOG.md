@@ -2,6 +2,12 @@
 
 Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 published as MAJOR.MINOR.PATCH-<pre> under a heading of the same name. Patch for fixes with no visible change, minor for new or visibly changed behaviour, major when the state file or a flow changes so that old state is no longer valid. Bump when a build is handed out or put into use, not on every edit. Changes merged since the last release are listed under Unreleased until the next one.
 
+## 0.14.0 (2026-12-20)
+
+- Fixed: when the `claude` CLI refuses to bring a babysat session back because its saved conversation is no longer on disk, CC Babysitter stops at that first answer and ends the babysitting, and Activity says why, instead of trying three times and leaving it Stuck behind a Try again that cannot work (#153).
+- Fixed: when a background copy CC Babysitter had just started went away again, Activity could blame an earlier Claude Code update for it, and the next rescue could wait a minute for Claude Code for nothing. A rescue now forgets the version the session ran before (#146).
+- Changed: a babysat session that you archive in Claude Desktop, while Desktop still runs it, is no longer brought back in the background. Its babysitting ends and Activity says why. CC Babysitter reads Desktop's own record of the session for this, only on macOS; when the record cannot be read, the session is brought back as before (#122).
+
 ## 0.13.0 (2026-12-19)
 
 - Changed: when CC Babysitter isn't installed, the Claude Code plugin sends you to https://ccbabysitter.dev/#install, which gives the install command for each system, instead of giving the command itself. Anthropic's plugin directory does not list plugins that hand out an install command not pinned to a version and checksum. The plugin's description, its README and its docs page say so (#149).

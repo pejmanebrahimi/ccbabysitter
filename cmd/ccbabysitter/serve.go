@@ -65,6 +65,12 @@ type serveOptions struct {
 	// onStateDir, when set, is told which state folder serve uses. Like
 	// onListen, only tests set it, to find a demo run's temporary folder.
 	onStateDir func(string)
+
+	// stateDir, when set, is the state folder a run that is not the demo
+	// uses instead of the default one. Only tests set it, so a test with a
+	// real Claude Code never shares the folder of a copy installed on the
+	// same machine.
+	stateDir string
 }
 
 // listenPreferred opens a TCP listener on 127.0.0.1 at port, or, when that
@@ -272,6 +278,9 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 	version := buildinfo.Version
 
 	stateDir := state.DefaultDir()
+	if opts.stateDir != "" {
+		stateDir = opts.stateDir
+	}
 	if opts.Demo {
 		dir, err := os.MkdirTemp("", "ccbabysitter-demo-*")
 		if err != nil {
@@ -450,6 +459,7 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 
 			ProjectsDir:        claude.ProjectsDir(),
 			JobsDir:            claude.JobsDir(),
+			DesktopSessionsDir: claude.DesktopSessionsDir(),
 			DaemonLog:          claude.DaemonLogPath(),
 			Apps:               apps,
 			BootTime:           bootTime,

@@ -163,6 +163,10 @@ func (d *Deps) resumeBackground(ctx context.Context, id, name, cwd string, hasSa
 		// why, rather than the output alone: a resume that timed out or
 		// could not be started says nothing at all, and "no output" tells
 		// the user nothing about what went wrong.
+		if conversationGone(out) {
+			// Running it by hand cannot help, so no command is given.
+			return "", Result{Message: "Resume did not start: " + why(out, runErr), ConversationGone: true}
+		}
 		return "", Result{Message: fmt.Sprintf("Resume did not start: %s. Run by hand: %s", why(out, runErr), hosts.BackgroundResumeCommandIn(cwd, id))}
 	}
 

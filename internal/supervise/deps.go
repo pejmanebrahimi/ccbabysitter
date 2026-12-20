@@ -28,6 +28,12 @@ type Deps struct {
 	ProjectsDir string
 	Now         func() time.Time
 
+	// DesktopSessionsDir is Claude Desktop's folder of session records,
+	// read to tell whether a session that came from Desktop was archived
+	// there. Empty skips that check, as on systems where the folder is not
+	// known.
+	DesktopSessionsDir string
+
 	// JobsDir is the CLI's folder of background job records, read to tell
 	// whether a session keeps saved options of its own. Empty skips that
 	// check, so only the real program, which sets it, ever reads ~/.claude.
@@ -227,6 +233,10 @@ type Result struct {
 	// then stopped and removed. They are this program's own leftovers, not
 	// sessions someone started, so nothing adopts them. Never sent out.
 	RemovedCopies []string `json:"-"`
+	// ConversationGone is set when the claude CLI refused the resume
+	// because the session's saved conversation is no longer on disk. It is
+	// read from the resume's own answer only. Never sent out.
+	ConversationGone bool `json:"-"`
 }
 
 // defaults fills in every duration and the clock that was left at its zero

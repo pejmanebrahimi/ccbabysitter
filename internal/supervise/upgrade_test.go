@@ -325,3 +325,29 @@ func TestOlderVersion(t *testing.T) {
 		}
 	}
 }
+
+// A copy CC Babysitter has just started is its own, not one Claude Code is
+// restarting after an update. When that copy is not seen and the session
+// counts as gone again, the next rescue does not give the old update as
+// its reason, and nothing waits for Claude Code.
+func TestAResumedCopyThatGoesIsNotBlamedOnTheUpdate(t *testing.T) {
+	u := newUpgradeFixture(t, outdated)
+	u.goneFor(4)
+	u.s.reconcileForTest(u.snap(upgradeWait+2*time.Second, false))
+	if n := u.resumes(); n != 1 {
+		t.Fatalf("not resumed once the wait was over: %v", u.f.r.CallList())
+	}
+	// The copy it started is never seen.
+	for i := 3; i <= 40 && u.resumes() < 2; i++ {
+		u.s.reconcileForTest(u.snap(upgradeWait+time.Duration(i)*time.Second, false))
+	}
+	if n := u.resumes(); n != 2 {
+		t.Fatalf("the session that went again is not resumed again: %v", u.f.r.CallList())
+	}
+	blamed := u.lines(func(e state.Entry) bool {
+		return e.Automatic && strings.HasPrefix(e.Reason, "Claude Code updated") && strings.HasPrefix(e.Message, "resumed as background")
+	})
+	if blamed != 1 {
+		t.Fatalf("only the first rescue may give the update as its reason, got %d: %v", blamed, u.f.d.Log.Recent(30, ""))
+	}
+}
