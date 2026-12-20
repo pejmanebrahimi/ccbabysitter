@@ -47,8 +47,8 @@ type Server struct {
 	launch *launchTokens
 	// session is this run's own secret, which a launch token is exchanged
 	// for in place of the key: random, in memory only, never logged, and
-	// gone when the server is, so a cookie holding it stops working on a
-	// restart.
+	// gone when the server is, so a page holding it must be opened again
+	// after a restart.
 	session string
 
 	hub *eventHub
@@ -111,8 +111,8 @@ func (s *Server) Handler() http.Handler {
 }
 
 // LaunchURL is the address to open a browser on: pageURL with a new
-// one-time launch token in place of the key. It is exchanged for a cookie
-// holding this run's session on its first use within launchTokenLife, so
+// one-time launch token in place of the key. The page exchanges it for
+// this run's session on its first use within launchTokenLife, so
 // the key itself is never on the command line of the program that opens
 // the browser, and whoever uses the token first never gets the key.
 func (s *Server) LaunchURL(pageURL string) string {

@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 published as MAJOR.MINOR.PATCH-<pre> under a heading of the same name. Patch for fixes with no visible change, minor for new or visibly changed behaviour, major when the state file or a flow changes so that old state is no longer valid. Bump when a build is handed out or put into use, not on every edit. Changes merged since the last release are listed under Unreleased until the next one.
 
+## Unreleased
+
+- Changed: the page no longer keeps its key in a cookie. Browsers send a cookie for `127.0.0.1` to every port on it, so on a computer shared with other accounts, another account's local server could receive it. The page now keeps the key in the browser's storage for its own address and port, sends it with each request, and reads live updates with a request that carries it. The first visit after upgrading deletes the cookie an earlier version set. A page opened before the upgrade asks for its key once: run `ccbabysitter` or open the address `ccbabysitter status` prints (#7).
+
 ## 0.15.0 (2026-12-20)
 
 - Changed: Activity keeps its newest 500 entries in the state folder, in `activity.jsonl`, so the page and `ccbabysitter activity` show what happened before a restart or an upgrade, with the stop and start lines in between. The first start after upgrading brings the earlier entries in from `log.txt` (#14).

@@ -1300,16 +1300,20 @@ func TestTheBackgroundCardTimes(t *testing.T) {
 	}
 }
 
-// When the event stream drops, the page asks for the state, and a server
-// that answers 401 is running but does not take this page's key: the pill
-// says so in the server's own words rather than calling it not running.
-// The function that decides is run as the page runs it, when node is
-// there to run it.
+// A server that answers the event stream with 401 is running but does not
+// take this page's key: the pill says so in the server's own words rather
+// than calling it not running. The function that decides is run as the
+// page runs it, when node is there to run it.
 func TestTheStreamSaysWhenThePageNeedsTheKey(t *testing.T) {
 	app := readUI(t, "ui/app.js")
-	handler := between(t, app, `stream.addEventListener("error", function () {`, "\n    });")
-	if !strings.Contains(handler, "askWhyDown();") {
-		t.Fatal("the stream's error handler does not ask why it dropped")
+	if !strings.Contains(jsFunction(t, app, "connect"), "return keyRefusal(res.status, body);") {
+		t.Fatal("the stream does not read why it was refused")
+	}
+	if !strings.Contains(jsFunction(t, app, "streamDropped"), "reconnectSays(refusal, false);") {
+		t.Fatal("a dropped stream does not say why it was refused")
+	}
+	if strings.Contains(app, "EventSource") {
+		t.Fatal("EventSource cannot send the key in a header")
 	}
 	if !strings.Contains(app, KeyMessage) {
 		t.Fatalf("app.js does not say the key message word for word: %q", KeyMessage)
@@ -1884,6 +1888,7 @@ func TestSettingsSaveOnChange(t *testing.T) {
 		`function statusMessage(status) { return "status " + status; }` + "\n" +
 		`function render() {}` + "\n" +
 		`var answer = null;` + "\n" +
+		`function call(url, opts) { return fetch(url, opts); }` + "\n" +
 		`function fetch(url, opts) { var a = answer; a.sent = opts.method + " " + url + " " + opts.body; return Promise.resolve({ok: a.ok, status: a.status, json: function () { return Promise.resolve(a.body); }}); }` + "\n" +
 		`var state = {saving: 0, saveChain: Promise.resolve(), view: {settings: {autostart: false, theme: "dark"}}};` + "\n" +
 		jsFunction(t, app, "settingsError") + jsFunction(t, app, "putSetting") + jsFunction(t, app, "saveSetting") +
@@ -2348,5 +2353,79 @@ func TestAllowRescueOnlyWhereTheFolderIsNotTrusted(t *testing.T) {
 		if got[i] != strconv.FormatBool(c.want) {
 			t.Errorf("allowRescue(%s) = %s, want %v", c.watch, got[i], c.want)
 		}
+	}
+}
+
+// The page reads the event stream itself, from a fetch body that arrives
+// in pieces cut anywhere: each frame is handed on whole, with its event
+// name and its data lines joined, and a comment frame is skipped.
+func TestThePageReadsTheEventStream(t *testing.T) {
+	app := readUI(t, "ui/app.js")
+	script := "(function () {\n" + jsFunction(t, app, "frameOf") + jsFunction(t, app, "readFrames") +
+		`var parts = ["event: view\ndata: {\"a\"", ":1}\n\n: ping\n", "\nevent: activity\ndata: x\n\nevent: view\ndata: [1,\ndata: 2]\n\n", "data: plain\n\nevent: view\ndata: cut"];` + "\n" +
+		`var enc = new TextEncoder();` + "\n" +
+		`var body = {getReader: function () { return {read: function () { var p = parts.shift(); return Promise.resolve(p === undefined ? {done: true} : {done: false, value: enc.encode(p)}); }}; }};` + "\n" +
+		`var got = [];` + "\n" +
+		`readFrames(body, function (f) { got.push([f.event, f.text]); }).then(function () { console.log(JSON.stringify(got)); });` + "\n" +
+		"}());\n"
+	got := runNode(t, script)
+	want := `[["view","{\"a\":1}"],["activity","x"],["view","[1,\n2]"],["message","plain"]]`
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("frames %q, want %s", got, want)
+	}
+}
+
+// The page takes the token out of the address it was opened on and out of
+// its history entry, swaps it for what to keep, sending the key it already
+// keeps, and keeps the answer. A token the server does not take leaves the
+// kept key alone, and a server that does not answer leaves the token in
+// the address for a reload. Every request then carries the kept key in a header.
+func TestThePageKeepsTheKeyFromTheAddress(t *testing.T) {
+	app := readUI(t, "ui/app.js")
+	store := "  var KEY_STORE" + between(t, app, "  var KEY_STORE", "\n") + "\n"
+	fns := store + jsFunction(t, app, "storedKey") + jsFunction(t, app, "keepKey") + jsFunction(t, app, "call") +
+		jsFunction(t, app, "addressToken") + jsFunction(t, app, "dropToken") + jsFunction(t, app, "takeKey")
+	run := func(search string, answer string) string {
+		return "(function () {\n" +
+			`var stored = {"ccb.key": "OLD"}; var sent = []; var replaced = [];` + "\n" +
+			`var window = {location: {search: ` + strconv.Quote(search) + `, pathname: "/", hash: "#h"},` + "\n" +
+			`  history: {replaceState: function (a, b, url) { replaced.push(url); }},` + "\n" +
+			`  localStorage: {getItem: function (k) { return stored[k] || null; }, setItem: function (k, v) { stored[k] = v; }}};` + "\n" +
+			`function fetch(url, opts) { sent.push([opts.method, url, opts.body, opts.headers.Authorization, opts.headers["Content-Type"]]); var a = ` + answer + `; if (!a) { return Promise.reject(new Error("down")); } return Promise.resolve({ok: a.status === 200, status: a.status, json: function () { return Promise.resolve(a.body); }}); }` + "\n" +
+			fns +
+			`takeKey().then(function () { console.log(JSON.stringify([stored["ccb.key"], replaced, sent])); });` + "\n" +
+			"}());\n"
+	}
+	for _, c := range []struct{ search, answer, want string }{
+		{"?token=KEY&x=1", `{status: 200, body: {ok: true, key: "NEW"}}`,
+			`["NEW",["/?x=1#h"],[["POST","/api/key","{\"token\":\"KEY\"}","Bearer OLD","application/json"]]]`},
+		{"?token=BAD", `{status: 401, body: {ok: false, message: "no"}}`,
+			`["OLD",["/#h"],[["POST","/api/key","{\"token\":\"BAD\"}","Bearer OLD","application/json"]]]`},
+		{"?token=KEY", `null`,
+			`["OLD",[],[["POST","/api/key","{\"token\":\"KEY\"}","Bearer OLD","application/json"]]]`},
+		{"?x=1", `{status: 500, body: null}`, `["OLD",[],[]]`},
+		{"", `{status: 500, body: null}`, `["OLD",[],[]]`},
+	} {
+		got := runNode(t, run(c.search, c.answer))
+		if len(got) != 1 || got[0] != c.want {
+			t.Errorf("%q: %q, want %s", c.search, got, c.want)
+		}
+	}
+
+	// call adds the kept key to the caller's headers without changing the
+	// caller's own object, and adds nothing when no key is kept.
+	script := "(function () {\n" +
+		`var stored = {}; var sent = [];` + "\n" +
+		`var window = {localStorage: {getItem: function (k) { return stored[k] || null; }, setItem: function (k, v) { stored[k] = v; }}};` + "\n" +
+		`function fetch(url, opts) { sent.push(opts); return Promise.resolve(null); }` + "\n" +
+		fns +
+		`var init = {method: "PUT", headers: {"Content-Type": "application/json"}};` + "\n" +
+		`call("/a", init); stored["ccb.key"] = "K"; call("/b", init); call("/c");` + "\n" +
+		`console.log(JSON.stringify([sent, init]));` + "\n" +
+		"}());\n"
+	got := runNode(t, script)
+	want := `[[{"method":"PUT","headers":{"Content-Type":"application/json"}},{"method":"PUT","headers":{"Content-Type":"application/json","Authorization":"Bearer K"}},{"headers":{"Authorization":"Bearer K"}}],{"method":"PUT","headers":{"Content-Type":"application/json"}}]`
+	if len(got) != 1 || got[0] != want {
+		t.Fatalf("call sent %q, want %s", got, want)
 	}
 }

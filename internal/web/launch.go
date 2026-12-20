@@ -17,9 +17,9 @@ const launchTokenLife = 2 * time.Minute
 // Jupyter Server opens its page. The program that opens a browser, and
 // often the browser itself, shows its command line to every account on
 // the machine, so the page's key is never put there. A launch token is
-// exchanged on its first use for a cookie that holds this run's session,
-// not the key, and is then, or after launchTokenLife, no key at all. Whoever
-// uses it first, which may be another account that read it off that
+// exchanged on its first use for this run's session, not the key, which
+// the page keeps, and is then, or after launchTokenLife, no key at all.
+// Whoever uses it first, which may be another account that read it off that
 // command line, gets no more than that session, which ends when the server
 // does. They are kept in memory only.
 type launchTokens struct {

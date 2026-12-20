@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -400,7 +401,7 @@ func TestServiceOutputNeverCarriesTheKey(t *testing.T) {
 
 // The browser is opened with a one-time launch token, never the key: the
 // opener's command line can be read by every account on the machine. The
-// launch address works once, and the cookie it sets is not the key.
+// page swaps the launch token once, for something that is not the key.
 func TestBrowserIsOpenedWithALaunchToken(t *testing.T) {
 	key := strings.Repeat("ab", 32)
 	srv := web.NewServer(&ctlEngine{view: ctlView()}, nil, "0.4.0", key)
@@ -411,21 +412,24 @@ func TestBrowserIsOpenedWithALaunchToken(t *testing.T) {
 	if err := openInBrowser(srv, ts.URL, func(u string) error { opened = append(opened, u); return nil }); err != nil {
 		t.Fatal(err)
 	}
-	if len(opened) != 1 || !strings.HasPrefix(opened[0], ts.URL+"/?token=") || strings.Contains(opened[0], key) {
+	tok, ok := strings.CutPrefix(opened[0], ts.URL+"/?token=")
+	if len(opened) != 1 || !ok || strings.Contains(opened[0], key) {
 		t.Fatalf("opened %q", opened)
 	}
-	c := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	for i, want := range []int{http.StatusSeeOther, http.StatusUnauthorized} {
-		resp, err := c.Get(opened[0])
+	for i, want := range []int{http.StatusOK, http.StatusUnauthorized} {
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/key", strings.NewReader(`{"token":"`+tok+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
+		body, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		if resp.StatusCode != want {
 			t.Fatalf("use %d: %d, want %d", i+1, resp.StatusCode, want)
 		}
-		if i == 0 && (resp.Header.Get("Set-Cookie") == "" || strings.Contains(resp.Header.Get("Set-Cookie"), key)) {
-			t.Fatalf("the launch address set %q, want a cookie that is not the key", resp.Header.Get("Set-Cookie"))
+		if strings.Contains(string(body), key) {
+			t.Fatalf("use %d gave the key: %q", i+1, body)
 		}
 	}
 
