@@ -138,7 +138,10 @@ type Supervisor struct {
 	wentAt   map[string]time.Time // when each was first seen gone, for causes
 	// wentUnseen marks the sessions first seen gone just after the
 	// computer woke, which may have ended at any time while it slept.
-	wentUnseen       map[string]bool
+	wentUnseen map[string]bool
+	// terms is each babysat terminal session's process and the shell that
+	// started it, to tell a quit from a closed window.
+	terms            map[string]termProc
 	announced        map[string]bool
 	desktopVersion   string
 	desktopVersionAt time.Time
@@ -253,6 +256,7 @@ func New(d Deps) *Supervisor {
 		causes:        map[string]string{},
 		wentAt:        map[string]time.Time{},
 		wentUnseen:    map[string]bool{},
+		terms:         map[string]termProc{},
 		liveness:      map[string]Liveness{},
 		livenessAt:    map[string]time.Time{},
 		notResponding: map[string]bool{},

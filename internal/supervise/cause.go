@@ -442,6 +442,7 @@ func (s *Supervisor) toldCause(reason string) {
 // forget drops what is kept about the way down of a session that is no
 // longer babysat.
 func (s *Supervisor) forget(id string) {
+	delete(s.terms, id)
 	delete(s.rcWaits, id)
 	delete(s.rcGaveUp, id)
 	delete(s.respawnedAt, id)
@@ -474,6 +475,11 @@ func (s *Supervisor) forgetGone() {
 	for id := range s.wentUnseen {
 		if s.find(id) == nil {
 			delete(s.wentUnseen, id)
+		}
+	}
+	for id := range s.terms {
+		if s.find(id) == nil {
+			delete(s.terms, id)
 		}
 	}
 	for id := range s.wentAt {

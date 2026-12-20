@@ -34,6 +34,12 @@ type Deps struct {
 	// known.
 	DesktopSessionsDir string
 
+	// SessionFileLeft reports whether Claude Code's session file for the
+	// process pid is still there: a crash or a kill leaves it behind, and a
+	// session that ended in an orderly way has it removed. Nil counts every
+	// file as left, so a quit is never told from a crash.
+	SessionFileLeft func(pid int) bool
+
 	// JobsDir is the CLI's folder of background job records, read to tell
 	// whether a session keeps saved options of its own. Empty skips that
 	// check, so only the real program, which sets it, ever reads ~/.claude.

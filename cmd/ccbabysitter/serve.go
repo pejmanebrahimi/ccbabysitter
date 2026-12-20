@@ -473,6 +473,7 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 			ProjectsDir:        claude.ProjectsDir(),
 			JobsDir:            claude.JobsDir(),
 			DesktopSessionsDir: claude.DesktopSessionsDir(),
+			SessionFileLeft:    func(pid int) bool { return claude.SessionFileLeft(claude.SessionsDir(), pid) },
 			DaemonLog:          claude.DaemonLogPath(),
 			Apps:               apps,
 			BootTime:           bootTime,

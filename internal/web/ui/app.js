@@ -1531,6 +1531,7 @@
     ["a saved conversation is there now", "nothing-to-bring-back"],
     ["the session is running again", "nothing-to-bring-back"],
     ["archived in Claude Desktop", "archived-in-desktop"],
+    ["quit in its terminal", "quit-in-terminal"],
     ["server auto-babysit", "adopted"],
     ["session found running elsewhere", "found-elsewhere"],
     ["session open in", "found-elsewhere"],

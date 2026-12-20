@@ -13,6 +13,7 @@ type Fake struct {
 	stats    map[int]TreeStats
 	created  map[int]int64
 	parents  map[int]int
+	exes     map[int]string
 	calls    []string
 	refuse   bool
 	attached map[string]bool
@@ -25,6 +26,7 @@ func NewFake() *Fake {
 		stats:   make(map[int]TreeStats),
 		created: make(map[int]int64),
 		parents: make(map[int]int),
+		exes:    make(map[int]string),
 	}
 }
 
@@ -160,4 +162,23 @@ func (f *Fake) Exists(pid int, createMs int64) bool {
 		return alive && stored == createMs
 	}
 	return alive
+}
+
+// SetExe records the program Exe should report for pid.
+func (f *Fake) SetExe(pid int, exe string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.exes[pid] = exe
+}
+
+// Exe reports the program recorded for pid by SetExe, when pid exists
+// with createMs as Exists judges it.
+func (f *Fake) Exe(pid int, createMs int64) (string, bool) {
+	if !f.Exists(pid, createMs) {
+		return "", false
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	exe, ok := f.exes[pid]
+	return exe, ok && exe != ""
 }

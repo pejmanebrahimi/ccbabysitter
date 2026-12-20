@@ -135,6 +135,7 @@ func (s *Supervisor) countAbsence(snap observe.Snapshot) {
 	}
 	s.lastCounted = snap.At
 	s.noteVersions(snap)
+	s.noteTerminals(snap)
 	live := map[string][]claude.Host{}
 	for _, sn := range snap.Sessions {
 		live[sn.ID] = append(live[sn.ID], sn.Host)
@@ -239,6 +240,18 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 	// for a later pass.
 	if s.daemonBusy(w) {
 		return false, false
+	}
+	// Quitting a session in its terminal, with /exit or Ctrl+C twice,
+	// ends it as a closed window does. The person meant it to go, so its
+	// babysitting ends.
+	if w.OriginHost == claude.HostTerminal && w.PromiseState == "inplace" && s.lastHost[w.SessionID] == claude.HostTerminal && ctx.Err() == nil {
+		quit, wait := s.quitInTerminal(w.SessionID)
+		if wait {
+			return false, false
+		}
+		if quit {
+			return s.endQuit(w.SessionID, label), false
+		}
 	}
 	// Archiving a session in Claude Desktop ends its process, which looks
 	// like a crash from here. The person meant it to go, so its
