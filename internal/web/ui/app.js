@@ -359,7 +359,8 @@
   }
 
   /* addressToken answers the token in the address the page was opened
-     on: the key, a one-time launch token, or null when there was none. */
+     on: the key, a one-time printed or launch token, or null when there
+     was none. */
   function addressToken() {
     return new URLSearchParams(window.location.search).get("token");
   }
@@ -374,7 +375,8 @@
   }
 
   /* takeKey swaps the token from the address for what to keep: the key
-     itself, or for a launch token this run's session. A token the server
+     itself, for the key or a printed token, or for a launch token this
+     run's session. A token the server
      does not take leaves whatever was kept before in place, so a link
      with a wrong token cannot throw away a key that works. The token
      leaves the address once the server has answered, and stays when it

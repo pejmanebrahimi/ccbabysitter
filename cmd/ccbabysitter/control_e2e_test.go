@@ -41,8 +41,11 @@ func TestControlCommandsAgainstTheDemo(t *testing.T) {
 		return stdout
 	}
 
-	if status := must(0, "status"); !strings.Contains(status, " is running at "+url+"\n") {
-		t.Fatalf("status does not give the address with the key:\n%s", status)
+	// The demo prints its key, which works for any number of commands;
+	// status gives a one-time address in its place.
+	base, _, _ := strings.Cut(url, "/?token=")
+	if status := must(0, "status"); !strings.Contains(status, " is running at "+base+"/?token=") || strings.Contains(status, url) {
+		t.Fatalf("status does not give a one-time address:\n%s", status)
 	}
 	var doc struct {
 		Sessions []client.Session `json:"sessions"`

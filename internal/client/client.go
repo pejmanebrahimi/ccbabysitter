@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"ccbabysitter.dev/ccbabysitter/internal/state"
@@ -59,17 +60,24 @@ const (
 // Client is one running copy's address, its page's key, and an HTTP
 // client to reach it.
 type Client struct {
-	base                       string
-	key                        string
+	base string
+	key  string
+	// token is the token from an address given on the command line, the
+	// key or a one-time printed token, not yet swapped for the key: the
+	// first request swaps it (see swapToken).
+	token                      string
+	tokenMu                    sync.Mutex
 	hc                         *http.Client
 	viewTimeout, actionTimeout time.Duration
 }
 
 // New finds the running copy: raw when it is given, else the address the
-// running copy saved in stateDir. raw may carry the page's key the way the
-// start banner prints it, http://127.0.0.1:PORT/?token=KEY, and then that
-// key is the one sent; otherwise the key the running copy saved in
-// stateDir is, but only to that copy's own address.
+// running copy saved in stateDir. raw may carry a token the way CC
+// Babysitter prints its address, http://127.0.0.1:PORT/?token=TOKEN, which
+// is a one-time printed token or the key itself; the first request swaps it
+// at the running copy for the key, which is then the one sent. Otherwise
+// the key the running copy saved in stateDir is sent, but only to that
+// copy's own address.
 //
 // The saved address, and the folder's key, are used only while a live
 // copy holds stateDir's single-instance lock. An address left behind by a
@@ -83,7 +91,7 @@ type Client struct {
 func New(stateDir, raw string) (*Client, error) {
 	saved := state.PageURL(stateDir)
 	live := saved != "" && state.IsHeld(stateDir)
-	base, key := raw, ""
+	base, key, token := raw, "", ""
 	if raw == "" {
 		if !live {
 			return nil, ErrNotRunning
@@ -91,12 +99,12 @@ func New(stateDir, raw string) (*Client, error) {
 		base = saved
 	} else {
 		var ok bool
-		base, key, ok = splitKeyedURL(raw)
+		base, token, ok = splitKeyedURL(raw)
 		if !ok {
 			return nil, fmt.Errorf("%s is not a CC Babysitter page address. Use http://127.0.0.1:PORT or the address CC Babysitter printed", withoutQuery(raw))
 		}
 	}
-	if key == "" && live && base == saved {
+	if token == "" && live && base == saved {
 		key = state.ReadPageKey(stateDir)
 	}
 	hc := &http.Client{
@@ -104,13 +112,14 @@ func New(stateDir, raw string) (*Client, error) {
 		// POST must not be replayed somewhere else.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	return &Client{base: base, key: key, hc: hc, viewTimeout: viewTimeout, actionTimeout: actionTimeout}, nil
+	return &Client{base: base, key: key, token: token, hc: hc, viewTimeout: viewTimeout, actionTimeout: actionTimeout}, nil
 }
 
 // splitKeyedURL reads a page address given on the command line: a plain
-// one, or one with a token query parameter that holds a key and nothing
-// else after the address. It returns the plain address and the key, empty
-// when there is none, and false when raw is neither.
+// one, or one with a token query parameter that holds a key or a printed
+// token, which look alike, and nothing else after the address. It returns
+// the plain address and the token, empty when there is none, and false
+// when raw is neither.
 func splitKeyedURL(raw string) (base, key string, ok bool) {
 	if state.ValidPageURL(raw) {
 		return raw, "", true
@@ -146,10 +155,6 @@ func withoutQuery(raw string) string {
 // URL is the page address this client talks to, without the key.
 func (c *Client) URL() string { return c.base }
 
-// KeyedURL is the page address with the key, the one a person opens, or
-// the plain address when there is no key to give.
-func (c *Client) KeyedURL() string { return state.KeyedURL(c.base, c.key) }
-
 // sendFailure is what a failed request means: nothing listens there when the
 // connection could not be made, and CC Babysitter did not answer when it was
 // made and then no answer came.
@@ -165,6 +170,9 @@ func sendFailure(err error) error {
 func (c *Client) send(ctx context.Context, timeout time.Duration, method, path string, body any) (int, []byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	if err := c.swapToken(ctx); err != nil {
+		return 0, nil, err
+	}
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -196,6 +204,62 @@ func (c *Client) send(ctx context.Context, timeout time.Duration, method, path s
 		return 0, nil, ErrNoKey
 	}
 	return resp.StatusCode, data, nil
+}
+
+// swapToken swaps the token from an address given on the command line for
+// the key, once, the way the page does: at POST /api/key, which answers
+// the key for the key and for a printed token that is still good. A token
+// it does not take, one already used or too old, is ErrNoKey.
+func (c *Client) swapToken(ctx context.Context) error {
+	c.tokenMu.Lock()
+	defer c.tokenMu.Unlock()
+	if c.token == "" {
+		return nil
+	}
+	b, _ := json.Marshal(struct {
+		Token string `json:"token"`
+	}{c.token})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/api/key", bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		return sendFailure(err)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return ErrNoAnswer
+	}
+	var doc struct {
+		Key string `json:"key"`
+	}
+	switch {
+	case resp.StatusCode == http.StatusOK && json.Unmarshal(data, &doc) == nil && state.ValidPageKey(doc.Key):
+		c.key, c.token = doc.Key, ""
+		return nil
+	case resp.StatusCode == http.StatusUnauthorized && isErrorBody(data):
+		return ErrNoKey
+	}
+	return ErrNoAnswer
+}
+
+// PrintedURL asks the running copy for a one-time address to print for a
+// person to open its page with, so the key itself is never printed.
+func (c *Client) PrintedURL(ctx context.Context) (string, error) {
+	status, data, err := c.send(ctx, c.actionTimeout, http.MethodPost, "/api/address", struct{}{})
+	if err != nil {
+		return "", err
+	}
+	var doc struct {
+		URL string `json:"url"`
+	}
+	if status != http.StatusOK || json.Unmarshal(data, &doc) != nil || doc.URL == "" {
+		return "", ErrNotRunning
+	}
+	return doc.URL, nil
 }
 
 // isErrorBody reports whether data is CC Babysitter's JSON error shape

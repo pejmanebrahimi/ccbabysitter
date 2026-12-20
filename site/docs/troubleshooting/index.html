@@ -276,8 +276,8 @@
       <li><code>could not save the page address ...</code></li>
       <li><code>Could not open a browser ...</code></li>
     </ul>
-    <p>The page only answers requests that carry its key. The key stays the same across restarts. A page that <code>ccbabysitter</code> opened for you is different: it works only until CC Babysitter restarts, for example after an update. Run <code>ccbabysitter</code> to open the page again. The address <code>ccbabysitter status</code> prints carries the key and keeps working after restarts.</p>
-    <p>A refused request means the page was not opened from that address. Too many pages means close a tab. When no browser could be opened, open the address the terminal shows, or the one <code>ccbabysitter status</code> prints: the Activity line has it without the key. When the key or the address could not be saved, check that CC Babysitter's state folder can be written.</p>
+    <p>The page only answers requests that carry its key. The key stays the same across restarts. A page that <code>ccbabysitter</code> opened for you is different: it works only until CC Babysitter restarts, for example after an update. Run <code>ccbabysitter</code> to open the page again. The address <code>ccbabysitter status</code> prints opens the page once, within 10 minutes; the page it opens keeps the key and keeps working after restarts. An address used before, or older than that, gets this message: run <code>ccbabysitter status</code> for a new one.</p>
+    <p>A refused request means the page was not opened from that address. Too many pages means close a tab. When no browser could be opened, open the address the terminal shows, or a new one from <code>ccbabysitter status</code>; the Activity line gives only the plain address, which does not open the page by itself. When the key or the address could not be saved, check that CC Babysitter's state folder can be written.</p>
 
     <h2 id="page-not-running">The page lost CC Babysitter</h2>
     <ul class="msgs">

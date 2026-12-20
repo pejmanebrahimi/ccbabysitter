@@ -136,6 +136,13 @@ func tunnelLines(pageURL, user, address string) string {
 	return b.String()
 }
 
+// withoutToken is a page address with its token, and anything after the
+// address, left out.
+func withoutToken(pageURL string) string {
+	base, _, _ := strings.Cut(pageURL, "/?")
+	return base
+}
+
 // portOf pulls the port back out of a URL of the form
 // http://127.0.0.1:<port>, the only shape this program ever builds one in.
 func portOf(rawURL string) string {
@@ -160,9 +167,13 @@ func banner(version, pageURL string, headless bool, user, address, cliVersion, d
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "%s %s\n", buildinfo.Name, version)
-	fmt.Fprintf(&b, "Page: %s\n", pageURL)
 	if headless {
+		// The address on this machine has no browser to open it, so its
+		// token goes only on the line to open on the other computer.
+		fmt.Fprintf(&b, "Page: %s\n", withoutToken(pageURL))
 		b.WriteString(tunnelLines(pageURL, user, address))
+	} else {
+		fmt.Fprintf(&b, "Page: %s\n", pageURL)
 	}
 
 	fmt.Fprint(&b, "Keep computer awake: while at least one session is babysat, the computer does not idle-sleep\n")

@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -198,7 +199,19 @@ func TestStalePageURLSendsNothing(t *testing.T) {
 // arrives is asserted where it arrives, on the server.
 func TestBareURLGetsTheKeyOnlyAtTheSavedAddress(t *testing.T) {
 	var seen []string
+	var swapped []string
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/key" {
+			// The token swap, which answers the key for the key.
+			var req struct {
+				Token string `json:"token"`
+			}
+			json.NewDecoder(r.Body).Decode(&req)
+			swapped = append(swapped, req.Token+" "+r.Header.Get("Authorization"))
+			w.WriteHeader(http.StatusOK)
+			json.NewEncoder(w).Encode(map[string]any{"ok": true, "key": req.Token})
+			return
+		}
 		seen = append(seen, r.Header.Get("Authorization"))
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"version":"0.4.0"}`))
@@ -251,13 +264,11 @@ func TestBareURLGetsTheKeyOnlyAtTheSavedAddress(t *testing.T) {
 			if len(seen) != 1 || seen[0] != want {
 				t.Fatalf("Authorization %q, want %q", seen, want)
 			}
-			if !tc.want && c.KeyedURL() != ts.URL {
-				t.Fatalf("KeyedURL %q gives the folder's key away", c.KeyedURL())
-			}
 		})
 	}
 
 	// A key in the address is the one sent, whatever the folder holds.
+	swapped = nil
 	seen = nil
 	dir := t.TempDir()
 	if _, err := state.PageKey(dir); err != nil {
@@ -272,6 +283,10 @@ func TestBareURLGetsTheKeyOnlyAtTheSavedAddress(t *testing.T) {
 	c.View(context.Background())
 	if len(seen) != 1 || seen[0] != "token "+given {
 		t.Fatalf("Authorization %q, want the given key", seen)
+	}
+	// It was swapped first, with nothing of the folder's sent along.
+	if len(swapped) != 1 || swapped[0] != given+" " {
+		t.Fatalf("swapped %q", swapped)
 	}
 }
 
@@ -331,8 +346,9 @@ func TestURLMustBeLoopbackPageAddress(t *testing.T) {
 	}
 }
 
-// The address with the key, as the banner prints it, works from a state
-// folder that has no key, and that key wins over the folder's own.
+// An address with the key as its token works from a state folder that has
+// no key, for any number of requests and clients, and that key wins over
+// the folder's own.
 func TestURLWithTheKey(t *testing.T) {
 	ts, _, dir := serve(t)
 	key := state.ReadPageKey(dir)
@@ -346,28 +362,44 @@ func TestURLWithTheKey(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if c.URL() != ts.URL || c.KeyedURL() != ts.URL+"/?token="+key {
-				t.Fatalf("URL %q, KeyedURL %q", c.URL(), c.KeyedURL())
+			if c.URL() != ts.URL {
+				t.Fatalf("URL %q", c.URL())
 			}
-			if v, err := c.View(context.Background()); err != nil || v.Version != "0.4.0" {
-				t.Fatalf("View = %+v, %v", v, err)
+			for i := 0; i < 2; i++ {
+				if v, err := c.View(context.Background()); err != nil || v.Version != "0.4.0" {
+					t.Fatalf("View = %+v, %v", v, err)
+				}
 			}
 		}
 	}
 }
 
-func TestKeyedURL(t *testing.T) {
+// A printed address, as status prints it, works for one client: its token
+// is swapped for the key on the first request, which every request after
+// it then carries. A second client with the same address is refused.
+func TestPrintedURLWorksForOneClient(t *testing.T) {
 	ts, _, dir := serve(t)
-	c, err := New(dir, "")
+	owner, err := New(dir, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := ts.URL + "/?token=" + state.ReadPageKey(dir); c.KeyedURL() != want {
-		t.Fatalf("KeyedURL %q, want %q", c.KeyedURL(), want)
+	ctx := context.Background()
+	printed, err := owner.PrintedURL(ctx)
+	if err != nil || !strings.HasPrefix(printed, ts.URL+"/?token=") || strings.Contains(printed, state.ReadPageKey(dir)) {
+		t.Fatalf("PrintedURL = %q, %v", printed, err)
 	}
-	c, _ = New(t.TempDir(), "http://127.0.0.1:1")
-	if c.KeyedURL() != "http://127.0.0.1:1" {
-		t.Fatalf("with no key, KeyedURL %q", c.KeyedURL())
+	c, err := New(t.TempDir(), printed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		if _, err := c.View(ctx); err != nil {
+			t.Fatalf("request %d: %v", i+1, err)
+		}
+	}
+	again, _ := New(t.TempDir(), printed)
+	if _, err := again.View(ctx); !errors.Is(err, ErrNoKey) {
+		t.Fatalf("a second client: %v, want ErrNoKey", err)
 	}
 }
 

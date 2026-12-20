@@ -221,8 +221,9 @@ type keyAnswer struct {
 }
 
 // exchangeKey answers the page's POST to keyPath with what it is to keep
-// for the token it was opened with: the key for the key, and this run's
-// session for a launch token that is still good, which is used up. A page
+// for the token it was opened with: the key for the key or for a printed
+// token, and this run's session for a launch token, either token used up
+// if it is still good. A page
 // that already sends the key keeps it when it follows a launch address,
 // so a launch never trades the key for a session that ends with this run.
 // Anything else is answered 401. The address the page was opened on is
@@ -238,10 +239,12 @@ func exchangeKey(w http.ResponseWriter, r *http.Request, key, session string, la
 	switch {
 	case keyMatches(req.Token, key):
 		value = key
-	case session != "" && launch.redeem(req.Token):
-		value = session
-		if keyMatches(headerKey(r), key) {
-			value = key
+	default:
+		if ok, givesKey := launch.redeem(req.Token); ok {
+			value = session
+			if givesKey || keyMatches(headerKey(r), key) {
+				value = key
+			}
 		}
 	}
 	if value == "" {

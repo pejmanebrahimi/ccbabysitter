@@ -100,14 +100,14 @@
       <li>"why was my session restarted last night?"</li>
     </ul>
     <p>Answers about how CC Babysitter works come from its help and README, which are part of the plugin. For a name that fits more than one session, you get a list of them to choose from.</p>
-    <div class="note"><img src="/favicon.svg" alt="" width="18" height="18"><p>The plugin never runs a command whose output holds the page's key, so the key never ends up in your chat. To show the page, it runs <code>ccbabysitter open</code>, which opens it in your browser.</p></div>
+    <div class="note"><img src="/favicon.svg" alt="" width="18" height="18"><p>The plugin never runs a command whose output holds the page's key, or a token that gives it, so the key never ends up in your chat. To show the page, it runs <code>ccbabysitter open</code>, which opens it in your browser.</p></div>
 
     <h2 id="not-running">When CC Babysitter isn't running</h2>
     <p>If CC Babysitter isn't installed or isn't running, the plugin says so. If it isn't installed, it sends you to <a href="/#install">the install command</a>. If it isn't running, it gives you the command that starts it.</p>
-    <p>You run either one in your terminal app. The plugin never runs them itself, since their output would bring the page's key into the chat. Run it, then tell the plugin you're done, and it carries on with what you asked.</p>
+    <p>You run either one in your terminal app. The plugin never runs them itself, since their output would bring a token that gives the page's key into the chat. Run it, then tell the plugin you're done, and it carries on with what you asked.</p>
 
     <h2 id="asks-first">What it asks before doing</h2>
-    <p>The plugin pre-approves nothing, so Claude Code asks you before each command it runs, as it does for other commands. Choose "Yes, and don't ask again", and that command runs right away from then on in the project you are in. In another project, Claude Code asks again. To allow a command everywhere, add a rule such as <code>Bash(ccbabysitter babysit *)</code> to <code>permissions.allow</code> in <code>~/.claude/settings.json</code>. Never allow <code>Bash(ccbabysitter *)</code>. It would also cover <code>ccbabysitter status</code>, whose output holds the page's key.</p>
+    <p>The plugin pre-approves nothing, so Claude Code asks you before each command it runs, as it does for other commands. Choose "Yes, and don't ask again", and that command runs right away from then on in the project you are in. In another project, Claude Code asks again. To allow a command everywhere, add a rule such as <code>Bash(ccbabysitter babysit *)</code> to <code>permissions.allow</code> in <code>~/.claude/settings.json</code>. Never allow <code>Bash(ccbabysitter *)</code>. It would also cover <code>ccbabysitter status</code>, whose output holds a token that gives the page's key.</p>
     <p>Babysitting, unbabysitting, trying a stuck session again, and opening the page need nothing more than that. Neither do the commands that only read, such as listing sessions or reading the activity log. The first time in a conversation, it may also offer to open the page.</p>
     <p>It asks you on a card before it stops a background copy, changes a setting or quits CC Babysitter. It also asks before it sets CC Babysitter up as a service on Linux, or stops it and turns off start at login. It never resets CC Babysitter or removes it completely: for those it explains what they delete and gives you the command to run yourself.</p>
 

@@ -5,6 +5,7 @@ Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 publish
 ## Unreleased
 
 - Changed: the page no longer keeps its key in a cookie. Browsers send a cookie for `127.0.0.1` to every port on it, so on a computer shared with other accounts, another account's local server could receive it. The page now keeps the key in the browser's storage for its own address and port, sends it with each request, and reads live updates with a request that carries it. The first visit after upgrading deletes the cookie an earlier version set. A page opened before the upgrade asks for its key once: run `ccbabysitter` or open the address `ccbabysitter status` prints (#7).
+- Changed: the address `ccbabysitter`, `ccbabysitter status` and the start banner print no longer carries the page's key. It carries a token that opens the page once, within 10 minutes, long enough to set up an SSH tunnel first, so an address found later in scrollback or a browser's history is worth nothing. The page it opens keeps the key and keeps working after restarts. `status --json` gives the same kind of address in `url`. Scripts that need the key read the `page-key` file in the state folder; `--url` takes an address with either the key or a printed token, which works for one command. `--demo` still prints its key, since it opens nothing real (#8).
 
 ## 0.15.0 (2026-12-20)
 

@@ -10,7 +10,7 @@ CC Babysitter is a separate program on this computer. For a session it babysits,
 
 ## Rules
 
-- Never run `ccbabysitter` with no command, `ccbabysitter status`, `ccbabysitter --foreground`, `ccbabysitter --no-open` or `ccbabysitter --demo`. Their output carries the page's key, which must never enter this chat. To show the page, use `ccbabysitter open`. For the same reason, never read any file in CC Babysitter's state folder. When CC Babysitter's own answer tells the person to run `ccbabysitter status`, pass that on; do not run it.
+- Never run `ccbabysitter` with no command, `ccbabysitter status`, `ccbabysitter --foreground`, `ccbabysitter --no-open` or `ccbabysitter --demo`. Their output carries a token that gives the page's key, which must never enter this chat. To show the page, use `ccbabysitter open`. For the same reason, never read any file in CC Babysitter's state folder. When CC Babysitter's own answer tells the person to run `ccbabysitter status`, pass that on; do not run it.
 - Run each CC Babysitter command on its own and exactly as written here, with nothing added: no `;`, `&&`, `|`, `2>&1` or `echo`. The exit code shows in the result, and the person approves exactly the command they see.
 - Claude Code asks the person before each command you run. When they decline one, do not run it another way, for example by its full path: say what it would have done, and ask what they want.
 - When you give the person a command to run, put it in its own code block in your reply, before any card. Never refer to a command you have not shown in that same reply, and never put it only on a card.
@@ -41,7 +41,7 @@ Whether it is running shows in the next command: exit code 3 means not running (
 
 Say: CC Babysitter isn't installed on this computer. Install it from https://ccbabysitter.dev/#install, which gives the command for each system, to run in your terminal app; it installs CC Babysitter and starts it, and its page opens in your browser (when `version --json` said `"headless":true`, say instead that it prints how to connect from another computer). Give that link, never an install command: the page has the command, and keeps it current.
 
-Say "your terminal app" and mean it: run with `!` here, its output, page key included, would land in this chat. Then a card: [Done, try again] [Cancel]. On Done, start again at section 1 and carry on with the original request. Remember that CC Babysitter was just started in this conversation.
+Say "your terminal app" and mean it: run with `!` here, its output, with a token that gives the page key, would land in this chat. Then a card: [Done, try again] [Cancel]. On Done, start again at section 1 and carry on with the original request. Remember that CC Babysitter was just started in this conversation.
 
 ## 3. Not running (exit code 3)
 
@@ -75,7 +75,7 @@ When the person asks for the page, panel or dashboard, run `ccbabysitter open` s
 - Reset: explain that it deletes CC Babysitter's state folder, then give `ccbabysitter reset` for them to run.
 - What a command does: `ccbabysitter help <command>`, and answer from what it says; it works even when CC Babysitter is not running and matches the installed version.
 - How it behaves (what happens on a restart, what babysitting does, what it never does): references/how-it-works.md.
-- The page's address: tell the person to run `ccbabysitter status` in their terminal app, since the address carries the page's key; do not run it. To just see the page, use `ccbabysitter open`.
+- The page's address: tell the person to run `ccbabysitter status` in their terminal app, since the address carries a token that gives the page's key; do not run it. To just see the page, use `ccbabysitter open`.
 - What it did, or why: `ccbabysitter activity` (or `ccbabysitter activity <session>`) and `ccbabysitter show <session> --json`.
 - Not installed: answer from the two references, and point to https://github.com/pejmanebrahimi/ccbabysitter for the rest.
 

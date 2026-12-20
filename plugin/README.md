@@ -21,7 +21,7 @@ If CC Babysitter itself is not installed yet, the plugin sends you to https://cc
 
 ## What it runs
 
-The plugin pre-approves nothing, so Claude Code asks you before each command it runs, as it does for other commands. "Yes, and don't ask again" covers that command in the project you are in; Claude Code asks again in another project. To allow one everywhere, add a rule such as `Bash(ccbabysitter babysit *)` to `permissions.allow` in `~/.claude/settings.json` (see Claude Code's permissions documentation). Never allow `Bash(ccbabysitter *)`: it would also cover `ccbabysitter status`, whose output carries the page's key.
+The plugin pre-approves nothing, so Claude Code asks you before each command it runs, as it does for other commands. "Yes, and don't ask again" covers that command in the project you are in; Claude Code asks again in another project. To allow one everywhere, add a rule such as `Bash(ccbabysitter babysit *)` to `permissions.allow` in `~/.claude/settings.json` (see Claude Code's permissions documentation). Never allow `Bash(ccbabysitter *)`: it would also cover `ccbabysitter status`, whose output carries a token that gives the page's key.
 
 Without a card (Claude Code's own prompt still applies): `ccbabysitter version`, `ccbabysitter help`, `ccbabysitter list`, `ccbabysitter show`, `ccbabysitter activity`, `ccbabysitter babysit`, `ccbabysitter unbabysit`, `ccbabysitter retry` and `ccbabysitter open`.
 
@@ -31,7 +31,7 @@ On macOS it also runs `pmset -g batt`, once in a conversation, to see whether th
 
 When CC Babysitter is not installed, the plugin sends you to its install page; when it is not running, it shows you the command that starts it, for you to run in your terminal app. It never installs or starts CC Babysitter itself.
 
-It never runs a command whose output carries the page's key, so the key never enters your chat.
+It never runs a command whose output carries the page's key, or a token that gives it, so neither enters your chat.
 
 ## What it reads
 

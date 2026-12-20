@@ -861,3 +861,94 @@ func TestAnotherPageCannotGetALaunchAddress(t *testing.T) {
 		t.Errorf("no key: %d", resp.StatusCode)
 	}
 }
+
+// The token in a printed address gives the key itself, once, so a page
+// opened from it keeps working after a restart, and the address is worth
+// nothing after that or after its life.
+func TestPrintedTokenGivesTheKeyOnce(t *testing.T) {
+	ts, _, s := newTS(t)
+	now := time.Now()
+	s.launch.now = func() time.Time { return now }
+	tok := launchToken(t, ts, s.PrintedURL(ts.URL))
+	stale := launchToken(t, ts, s.PrintedURL(ts.URL))
+	if code, got := postKey(t, ts, tok, nil); code != http.StatusOK || got != testKey {
+		t.Fatalf("first use: %d %q, want the key", code, got)
+	}
+	if code, got := postKey(t, ts, tok, nil); code != http.StatusUnauthorized || got != "" {
+		t.Fatalf("second use: %d %q", code, got)
+	}
+	for _, h := range []string{"token " + stale, "Bearer " + stale} {
+		resp := doPlainRequest(t, http.MethodGet, ts.URL+"/api/state", map[string]string{"Authorization": h}, "")
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnauthorized {
+			t.Fatalf("as a header: %d", resp.StatusCode)
+		}
+	}
+	now = now.Add(printedTokenLife + time.Second)
+	if code, _ := postKey(t, ts, stale, nil); code != http.StatusUnauthorized {
+		t.Fatalf("expired: %d", code)
+	}
+	if printedTokenLife != 10*time.Minute {
+		t.Fatalf("printed token life %v", printedTokenLife)
+	}
+}
+
+// The commands that print the page's address ask the running copy for
+// one; another web page cannot, and nothing can without the key.
+func TestAddressHandsOutAPrintedToken(t *testing.T) {
+	ts, e, _ := newTS(t)
+	e.view.URL = ts.URL
+	r := postJSON(t, ts.URL+"/api/address", "{}")
+	var got struct {
+		OK  bool   `json:"ok"`
+		URL string `json:"url"`
+	}
+	decodeBody(t, r, &got)
+	if r.StatusCode != http.StatusOK || !got.OK {
+		t.Fatalf("address = %d %+v", r.StatusCode, got)
+	}
+	if code, key := postKey(t, ts, launchToken(t, ts, got.URL), nil); code != http.StatusOK || key != testKey {
+		t.Fatalf("its token: %d %q", code, key)
+	}
+	for name, headers := range map[string]map[string]string{
+		"cross-site":     {"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"},
+		"another port":   {"Content-Type": "application/json", "Sec-Fetch-Site": "same-site"},
+		"foreign origin": {"Content-Type": "application/json", "Origin": "http://evil.example"},
+	} {
+		resp := doRequest(t, http.MethodPost, ts.URL+"/api/address", headers, "{}")
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden || strings.Contains(string(body), "token=") {
+			t.Errorf("%s: %d %q", name, resp.StatusCode, body)
+		}
+	}
+	resp := doPlainRequest(t, http.MethodPost, ts.URL+"/api/address", map[string]string{"Content-Type": "application/json"}, "{}")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("no key: %d", resp.StatusCode)
+	}
+}
+
+// A printed address is built on the host the request came to only when
+// that is 127.0.0.1 with a port; any other loopback name gets the page's
+// own address, since a name can resolve somewhere else.
+func TestAddressIsOnlyEverOn127(t *testing.T) {
+	ts, e, _ := newTS(t)
+	e.view.URL = "http://127.0.0.1:47391"
+	for host, want := range map[string]string{
+		"127.0.0.1:47392": "http://127.0.0.1:47392/?token=",
+		"localhost:47392": "http://127.0.0.1:47391/?token=",
+		"127.0.0.2:47392": "http://127.0.0.1:47391/?token=",
+		"[::1]:47392":     "http://127.0.0.1:47391/?token=",
+		"127.0.0.1":       "http://127.0.0.1:47391/?token=",
+	} {
+		resp := doRequest(t, http.MethodPost, ts.URL+"/api/address", map[string]string{"Host": host, "Content-Type": "application/json"}, "{}")
+		var got struct {
+			URL string `json:"url"`
+		}
+		decodeBody(t, resp, &got)
+		if !strings.HasPrefix(got.URL, want) {
+			t.Errorf("Host %s: %q, want %s...", host, got.URL, want)
+		}
+	}
+}

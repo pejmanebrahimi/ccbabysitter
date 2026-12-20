@@ -303,8 +303,8 @@ func TestStartEnvRefreshStopsWithItsContext(t *testing.T) {
 }
 
 // A second copy that finds the first one running says where its page is,
-// with the key, when both files can be read and a live copy holds the
-// lock, and only that it is running otherwise.
+// with a one-time token from that copy, when both files can be read and a
+// live copy holds the lock, and only that it is running otherwise.
 func TestAlreadyRunningLine(t *testing.T) {
 	state.UseRealProcessChecks(procs.NewReal().Exists)
 	dir := t.TempDir()
@@ -330,8 +330,19 @@ func TestAlreadyRunningLine(t *testing.T) {
 		}
 	}
 	holdLock(t, dir)
-	if got, want := alreadyRunningLine(dir, true), "CC Babysitter is already running: http://127.0.0.1:47391/?token="+key; got != want {
+	asked := ""
+	askPrintedURL = func(stateDir string) (string, error) {
+		asked = stateDir
+		return "http://127.0.0.1:47391/?token=printed", nil
+	}
+	t.Cleanup(func() { askPrintedURL = realAskPrintedURL })
+	if got, want := alreadyRunningLine(dir, true), "CC Babysitter is already running: http://127.0.0.1:47391/?token=printed"; got != want || asked != dir || strings.Contains(got, key) {
 		t.Fatalf("got %q, want %q", got, want)
+	}
+	// A copy that gives no one-time address leaves the plain one.
+	askPrintedURL = func(string) (string, error) { return "", errors.New("no answer") }
+	if got, want := alreadyRunningLine(dir, true), "CC Babysitter is already running: http://127.0.0.1:47391"; got != want {
+		t.Fatalf("no printed address: got %q, want %q", got, want)
 	}
 	// The service's output goes to the journal, which is no place for the
 	// key: it gets the plain address.
@@ -352,8 +363,9 @@ func useStateDir(t *testing.T) string {
 
 // The service's output goes to the systemd journal, which other accounts
 // may be able to read, and is repeated every time it restarts. It never
-// carries the key: not in the banner, and not when it finds another copy
-// already running. A run in a terminal does give the address with it.
+// carries a token or the key: not in the banner, and not when it finds
+// another copy already running. A run in a terminal gives a one-time
+// address.
 func TestServiceOutputNeverCarriesTheKey(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -388,6 +400,8 @@ func TestServiceOutputNeverCarriesTheKey(t *testing.T) {
 	if !state.IsHeld(dir) {
 		t.Fatal("the lock this test holds is not seen as held")
 	}
+	askPrintedURL = func(string) (string, error) { return "http://127.0.0.1:47391/?token=printed", nil }
+	t.Cleanup(func() { askPrintedURL = realAskPrintedURL })
 	for _, service := range []bool{true, false} {
 		var b strings.Builder
 		if rc := serve(context.Background(), serveOptions{NoOpen: true, Service: service}, &b); rc != 1 {
