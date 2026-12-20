@@ -798,7 +798,7 @@ EOF
 	path="$c/shim:$work/fallback-bin"
 	run_install
 	expect_status 1
-	if grep -F -q -- "-qO $c/tmp/" "$c/wget.log" &&
+	if grep -F -q -- "-q -S -O $c/tmp/" "$c/wget.log" &&
 		grep -F -q -- " https://github.com/pejmanebrahimi/ccbabysitter/releases/latest/download/$host_asset" "$c/wget.log"; then
 		ok
 	else
@@ -806,6 +806,35 @@ EOF
 	fi
 	expect_absent "$c/home/.local"
 	expect_clean
+}
+
+# 17b. With wget only, the default download looks at every redirect: one to
+# a plain http:// address stops the install and installs nothing, while
+# redirects on https:// go on as before. The wget shim serves the local
+# release files and prints the redirects the case wants on stderr, as
+# wget -S does.
+case_wget_redirects() {
+	for kind in http https; do
+		new_case "wget-redirect-$kind"
+		cat >"$c/shim/wget" <<EOF
+#!/bin/sh
+[ "\$1 \$2 \$3" = "-q -S -O" ] || exit 2
+printf '  HTTP/1.1 302 Found\n  Location: $kind://objects.example/asset\n  HTTP/1.1 200 OK\n' >&2
+exec "$real_curl" -fsSL -o "\$4" "$url/good/\$(basename "\$5")"
+EOF
+		chmod 755 "$c/shim/wget"
+		path="$c/shim:$work/fallback-bin"
+		run_install
+		if [ "$kind" = http ]; then
+			expect_status 1
+			expect_out "was redirected to a plain http:// address, so nothing was installed"
+			expect_absent "$c/home/.local"
+		else
+			expect_status 0
+			expect_installed "$c/home/.local/bin" "$want_version"
+		fi
+		expect_clean
+	done
 }
 
 # 18. A relative install folder is taken from the working folder.
@@ -881,7 +910,7 @@ for t in case_default_dir case_hint_bash case_hint_sh case_hint_fish case_hint_o
 	case_linux_no_display case_linux_ssh case_linux_ssh_tty case_linux_no_opener \
 	case_linux_no_user_manager case_linux_no_systemctl case_linux_invocation_id \
 	case_stdin_pipe case_stdin_pipe_service case_stdin_redirect \
-	case_linux_desktop case_linux_desktop_running case_linux_desktop_running_older case_mac_running case_mac_agent_stopped case_mac_agent_quit case_mac_terminal_copy case_mac_ssh case_default_url case_fallbacks case_relative_dir \
+	case_linux_desktop case_linux_desktop_running case_linux_desktop_running_older case_mac_running case_mac_agent_stopped case_mac_agent_quit case_mac_terminal_copy case_mac_ssh case_default_url case_fallbacks case_wget_redirects case_relative_dir \
 	case_no_home case_cut_short; do
 	check "$t"
 done
