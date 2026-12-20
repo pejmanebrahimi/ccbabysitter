@@ -186,3 +186,46 @@ func TestAStuckSessionOpenedAgainInItsAppIsWatchedAgain(t *testing.T) {
 		t.Fatalf("Activity does not say why: %v", f.d.Log.Recent(20, ""))
 	}
 }
+
+// A saved conversation that is gone from disk does not come back a few
+// seconds later either. When the claude CLI refuses a resume for that,
+// the first answer ends the session's babysitting, without two more tries
+// or a Stuck card behind a Try again that cannot work, and Activity says
+// why the session cannot come back.
+func TestAConversationGoneFromDiskEndsTheRescueAtOnce(t *testing.T) {
+	id := "5b5b5b5b-0000-4000-8000-000000000009"
+	f := newFixture(t, func(args []string) (string, error) {
+		a := strings.Join(args, " ")
+		switch {
+		case a == "agents --json":
+			return "[]", nil
+		case strings.HasPrefix(a, "--bg --resume"):
+			return "The saved conversation is no longer on disk, so there is nothing to resume.", errors.New("exit status 1")
+		}
+		return "", nil
+	})
+	f.writeTranscript(t, "/home/dev/ws", id)
+	s := New(*f.d)
+	s.addWatchForTest(state.Watch{SessionID: id, ShortID: "5b5b5b5b", Name: "demo-a9", Cwd: "/home/dev/ws",
+		OriginHost: claude.HostBackground, PromiseState: "inplace", HasSavedOptions: true})
+	at := time.Now()
+	for i := 1; i <= 40; i++ {
+		s.reconcileForTest(observe.Snapshot{At: at.Add(time.Duration(i) * time.Second)})
+	}
+	if n := countCalls(f, "--bg --resume "); n != 1 {
+		t.Fatalf("want one try, got %d: %v", n, f.r.CallList())
+	}
+	if w, ok := s.watchForTest(id); ok {
+		t.Fatalf("still babysat: %+v", w)
+	}
+	said := 0
+	for _, e := range f.d.Log.Recent(20, "") {
+		if e.Automatic && e.Reason == GoneFromDiskReason && e.Session == "demo-a9" &&
+			e.Message == "demo-a9 cannot come back: its saved conversation is no longer on disk, so it is no longer babysat." {
+			said++
+		}
+	}
+	if said != 1 {
+		t.Fatalf("Activity does not say once why it cannot come back: %v", f.d.Log.Recent(20, ""))
+	}
+}

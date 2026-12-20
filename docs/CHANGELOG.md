@@ -4,6 +4,7 @@ Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 publish
 
 ## Unreleased
 
+- Fixed: when the `claude` CLI refuses to bring a babysat session back because its saved conversation is no longer on disk, CC Babysitter stops at that first answer and ends the babysitting, with a line in Activity, instead of trying three times and leaving it Stuck behind a Try again that cannot work (#153).
 - Fixed: when a background copy CC Babysitter had just started went away again, Activity could blame an earlier Claude Code update for it, and the next rescue could wait a minute for Claude Code for nothing. A rescue now forgets the version the session ran before (#146).
 - Changed: a babysat session from Claude Desktop that you archive there is no longer brought back in the background. Its babysitting ends and Activity says why. CC Babysitter reads Desktop's own record of the session for this, only on macOS; when the record cannot be read, the session is brought back as before (#122).
 

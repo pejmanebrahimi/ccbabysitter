@@ -323,6 +323,13 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 		s.logAuto(label, UntrustedPause, "it could not be brought back and is not running anywhere. Press Allow rescue on its card, or run "+hosts.TrustFolderCommand(w.Cwd)+", and it comes back by itself.")
 		return true, true
 	}
+	// A saved conversation gone from disk does not come back either, and
+	// there is nothing the person can do on the card, so the babysitting
+	// ends at the first such answer, as for a session with nothing saved.
+	if conversationGone(res.Message) {
+		s.endGone(w.SessionID, label)
+		return true, true
+	}
 	if ShouldPauseForFailures(cur.Failures, now) {
 		cur.Paused = true
 		cur.PauseReason = "three failed resumes in five minutes: " + res.Message
@@ -461,6 +468,29 @@ func (s *Supervisor) unstickTrusted() bool {
 		changed = true
 	}
 	return changed
+}
+
+// conversationGone reports whether a resume's answer is the CLI refusing
+// because the session's saved conversation is no longer on disk.
+func conversationGone(msg string) bool {
+	return strings.Contains(strings.ToLower(msg), "no longer on disk")
+}
+
+// GoneFromDiskReason is the reason given in the activity log when the
+// babysitting of a session ends because the claude CLI says its saved
+// conversation is no longer on disk.
+const GoneFromDiskReason = "saved conversation gone"
+
+// endGone ends the babysitting of id, whose saved conversation the claude
+// CLI says is no longer on disk, and says so in Activity.
+func (s *Supervisor) endGone(id, label string) {
+	if s.find(id) == nil {
+		return
+	}
+	s.removeWatch(id)
+	delete(s.absent, id)
+	delete(s.backoffUntil, id)
+	s.logAuto(label, GoneFromDiskReason, label+" cannot come back: its saved conversation is no longer on disk, so it is no longer babysat.")
 }
 
 // trustRefused reports whether a resume's answer is the CLI refusing to run
