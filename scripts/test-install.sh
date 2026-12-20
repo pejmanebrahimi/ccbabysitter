@@ -810,16 +810,17 @@ EOF
 
 # 17b. With wget only, the default download looks at every redirect: one to
 # a plain http:// address stops the install and installs nothing, while
-# redirects on https:// go on as before. The wget shim serves the local
+# redirects on https:// go on as before, and a wget that prints no answers
+# at all stops it too. The wget shim serves the local
 # release files and prints the redirects the case wants on stderr, as
 # wget -S does.
 case_wget_redirects() {
-	for kind in http https; do
+	for kind in http https silent; do
 		new_case "wget-redirect-$kind"
 		cat >"$c/shim/wget" <<EOF
 #!/bin/sh
 [ "\$1 \$2 \$3" = "-q -S -O" ] || exit 2
-printf '  HTTP/1.1 302 Found\n  Location: $kind://objects.example/asset\n  HTTP/1.1 200 OK\n' >&2
+[ "$kind" = silent ] || printf '  HTTP/1.1 302 Found\n  Location: $kind://objects.example/asset\n  HTTP/1.1 200 OK\n' >&2
 exec "$real_curl" -fsSL -o "\$4" "$url/good/\$(basename "\$5")"
 EOF
 		chmod 755 "$c/shim/wget"
@@ -828,6 +829,11 @@ EOF
 		if [ "$kind" = http ]; then
 			expect_status 1
 			expect_out "was redirected to a plain http:// address, so nothing was installed"
+			expect_absent "$c/home/.local"
+		elif [ "$kind" = silent ]; then
+			# A wget that prints no answers, as wget2 with -q does.
+			expect_status 1
+			expect_out "this wget does not show the server's answers"
 			expect_absent "$c/home/.local"
 		else
 			expect_status 0

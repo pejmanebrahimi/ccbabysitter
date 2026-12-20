@@ -118,6 +118,12 @@ download() {
 		fi
 	elif [ -z "${CCBABYSITTER_DOWNLOAD_URL:-}" ]; then
 		wget -q -S -O "$2" "$1" 2>"$2.headers" || { rm -f "$2" "$2.headers"; return 1; }
+		# A wget that prints no answers (wget2 with -q prints nothing)
+		# leaves the redirects unchecked, so that counts as a failure.
+		if ! grep -q '^[[:space:]]*HTTP/' "$2.headers"; then
+			rm -f "$2" "$2.headers"
+			die "this wget does not show the server's answers, so a redirect to http:// cannot be ruled out. Nothing was installed. Install curl and run this again."
+		fi
 		if grep -i -q '^[[:space:]]*location:[[:space:]]*http:' "$2.headers"; then
 			rm -f "$2" "$2.headers"
 			die "the download of $1 was redirected to a plain http:// address, so nothing was installed. Install curl and run this again."
