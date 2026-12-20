@@ -136,3 +136,7 @@ func Retired(path, short string, from, to time.Time) (time.Duration, bool) {
 	}
 	return idle, found
 }
+
+// ValidShortID reports whether short is a background job's short id: eight
+// lower case hex digits.
+func ValidShortID(short string) bool { return shortIDPattern.MatchString(short) }

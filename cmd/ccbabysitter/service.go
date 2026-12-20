@@ -101,13 +101,13 @@ func unitUpToDate(path, want string) bool {
 // from stateDir now: its lock is there and names a process that is still
 // alive.
 func anotherCopyRunning(stateDir string) bool {
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	return state.IsHeld(stateDir)
 }
 
 // waitForService waits the usual time for the service's page to answer.
 func waitForService(stateDir string) (servicePage, bool) {
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	return waitForPage(stateDir, pageWaitTimeout, pageWaitInterval, keyedPageState(stateDir))
 }
 

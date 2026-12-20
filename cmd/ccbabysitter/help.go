@@ -274,7 +274,8 @@ background copy for one from a terminal, which shows the command to resume it.`,
 		"ccbabysitter activity [S] [-n N]",
 		`Shows what CC Babysitter did and why, newest first. With S, only the entries
 about that session, which can also be a conversation that is not running. It looks
-through the newest 500 entries, so an older entry about S is not found.`,
+through the newest 500 entries, so an older entry about S is not found. Those
+entries are kept in the state folder, so they carry on after a restart.`,
 		`  -n N               show at most N entries, 20 by default, 500 at most
 `,
 		`Text, one line each: 2026-10-02 14:05:09  SESSION  MESSAGE

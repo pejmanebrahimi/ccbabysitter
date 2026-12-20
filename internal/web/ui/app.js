@@ -841,9 +841,21 @@
 
     show(f(node, "warning"), !!w.fallbackWarning);
     setText(f(node, "warning"), w.fallbackWarning || "");
-    var hint = w.state === "watching" && !w.remoteControl ? (w.rcHint || rcHintFor(w.host, w.shortId)) : "";
+    show(el(node, "warnhelp"), !!w.fallbackWarning);
+    /* A Stuck or Not responding line links to its entry. */
+    var stateHelp = w.state === "stuck" ? (allowRescue(w) ? "wont-come-back" : "stuck") : w.notResponding && !rescued ? "not-responding" : "";
+    /* The warning below links there already. */
+    if (stateHelp === "wont-come-back" && w.fallbackWarning) { stateHelp = ""; }
+    if (stateHelp) { el(node, "statehelp").hash = stateHelp; }
+    show(el(node, "statehelp"), !!stateHelp);
+    /* A watched session shows how to switch Remote Control on; a
+       background copy shows it only once Remote Control did not come up,
+       after one restart or when none could be tried. */
+    var hint = w.state === "watching" && !w.remoteControl ? (w.rcHint || rcHintFor(w.host, w.shortId)) :
+      w.rcGaveUp ? w.rcHint : "";
     show(f(node, "rchint"), !!hint);
     setText(f(node, "rchint"), hint);
+    show(el(node, "rchelp"), !!hint);
 
     /* An In background card shows the Attach row only when copying that
        command is its main way, so the command can be read before it is
@@ -1439,6 +1451,45 @@
     return !state.filter || entry.session === state.filter;
   }
 
+  /* The entry in the docs' troubleshooting page for each reason an
+     automatic Activity line can give, by how the reason begins. The page's
+     address is in the links in index.html; only the entry is set here. */
+  var REASON_HELP = [
+    ["Claude Code does not trust this folder", "could-not-bring-back"],
+    ["its folder is trusted now", "could-not-bring-back"],
+    ["its session runs again", "could-not-bring-back"],
+    ["resume forked a copy", "could-not-bring-back"],
+    ["three failed resumes", "stuck"],
+    ["it froze three times", "stuck"],
+    ["no saved conversation", "nothing-to-bring-back"],
+    ["saved conversation gone", "nothing-to-bring-back"],
+    ["a saved conversation is there now", "nothing-to-bring-back"],
+    ["the session is running again", "nothing-to-bring-back"],
+    ["archived in Claude Desktop", "archived-in-desktop"],
+    ["server auto-babysit", "adopted"],
+    ["session found running elsewhere", "found-elsewhere"],
+    ["session open in", "found-elsewhere"],
+    ["more than one background copy", "extra-copies"],
+    ["the background job runs another conversation", "job-moved-on"],
+    ["Remote Control did not come up", "remote-control-off"],
+    ["not responding: busy", "not-responding"]
+  ];
+
+  /* helpFor is the troubleshooting entry for an Activity entry: by its
+     reason; else, for any other automatic line with a reason, which gives
+     why a session went down, the entry on sessions brought back when it was
+     and the one on sessions that could not be when it was not; else none. */
+  function helpFor(entry) {
+    var reason = entry.reason || "";
+    for (var i = 0; i < REASON_HELP.length; i++) {
+      if (reason.indexOf(REASON_HELP[i][0]) === 0) { return REASON_HELP[i][1]; }
+    }
+    if (!entry.automatic || !reason) { return ""; }
+    /* A line brought in from an older log keeps its session in front of
+       the message. */
+    return /(^|: )resumed as background /.test(entry.message || "") ? "brought-back" : "could-not-bring-back";
+  }
+
   function makeActivityNode(entry) {
     var node = clone("#tpl-activity");
     var when = whenOf(entry.time);
@@ -1455,6 +1506,10 @@
     var why = $(".why", node);
     setText(why, entry.reason ? "Reason: " + entry.reason : "");
     show(why, !!entry.reason);
+    var help = helpFor(entry);
+    var link = $(".whylink", node);
+    if (help) { link.hash = help; }
+    show(link, !!help);
     return node;
   }
 

@@ -58,6 +58,7 @@ func (s *Supervisor) reconcile(ctx context.Context, snap observe.Snapshot) {
 	resumesLeft := 1
 	waiting := 0
 	changed = s.unstickTrusted() || changed
+	s.followRemoteControl(ctx, snap)
 	// The list is copied because acting on a watch can change the list, and
 	// an action reads the watch back out of the live state by id.
 	for _, w := range append([]state.Watch(nil), s.st.Watches...) {
@@ -80,6 +81,10 @@ func (s *Supervisor) reconcile(ctx context.Context, snap observe.Snapshot) {
 			// background sessions again on the new version, and a session
 			// is gone for a moment in between. It is left to do that.
 			if s.leftToClaudeCode(ctx, w) {
+				continue
+			}
+			// A copy just restarted for Remote Control is coming back.
+			if s.justRespawned(w.SessionID) {
 				continue
 			}
 			if resumesLeft == 0 {
@@ -136,6 +141,13 @@ func (s *Supervisor) countAbsence(snap observe.Snapshot) {
 	}
 	var gone, again []state.Watch
 	for _, w := range s.st.Watches {
+		// A copy restarted to ask for Remote Control again is gone for a
+		// moment while its new process starts; that is not counted.
+		if s.justRespawned(w.SessionID) {
+			if _, ok := live[w.SessionID]; !ok {
+				continue
+			}
+		}
 		if running, ok := live[w.SessionID]; ok {
 			s.absent[w.SessionID] = 0
 			s.lastHost[w.SessionID] = watchedHost(w, running)
@@ -300,6 +312,10 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 		}
 		s.logAuto(label, reason, msg)
 		s.rescued(w.SessionID, reason)
+		// Only a session that had Remote Control is promised it again.
+		if res.RCPending && cur.OriginRemoteControl {
+			s.waitForRC(w.SessionID)
+		}
 		return true, true
 	}
 

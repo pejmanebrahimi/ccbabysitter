@@ -133,3 +133,45 @@ func TestHolderNamesTheLiveProcess(t *testing.T) {
 		t.Fatal("a holder after release")
 	}
 }
+
+// On a machine whose clock steps after boot, a running copy's creation
+// time reads differently from the one its lock recorded. Where the system
+// names a process in a way the clock does not move (on Linux, its boot id
+// and start in ticks since boot), a lock whose process still has that name
+// is held although the times disagree. A name from another boot, or none
+// at all, leaves the time check to decide.
+func TestLockHeldThroughAClockStepByTheStartIdentity(t *testing.T) {
+	oldAlive, oldID := pidAlive, identityOf
+	defer func() { pidAlive, identityOf = oldAlive, oldID }()
+	pidAlive = func(int, int64) bool { return false } // the times disagree now
+	current := "boot-a 1234"
+	identityOf = func(pid int) (string, bool) { return current, current != "" }
+
+	dir := t.TempDir()
+	l, err := Acquire(dir, 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !IsHeld(dir) {
+		t.Fatal("the lock of a process with the same start identity is held")
+	}
+	if _, err := Acquire(dir, 1000); err == nil {
+		t.Fatal("a second copy must not take the lock")
+	}
+	current = "boot-a 5678" // the same boot, another process on that pid
+	if IsHeld(dir) {
+		t.Fatal("a process that started at another tick does not hold the lock")
+	}
+	current = "boot-b 1234" // another boot
+	if IsHeld(dir) {
+		t.Fatal("a start identity from another boot does not hold the lock")
+	}
+	current = ""
+	if IsHeld(dir) {
+		t.Fatal("with no start identity, the time check decides")
+	}
+	l.Release()
+	if _, err := os.Stat(identityPath(dir)); !os.IsNotExist(err) {
+		t.Fatalf("Release leaves the identity file: %v", err)
+	}
+}

@@ -524,3 +524,8 @@ code.mono { background: var(--card-2); border-radius: 5px; padding: 1px 5px; fon
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* A Why? link under a card warning or an Activity line, to its entry in
+   the docs' troubleshooting page. */
+.whylink { display: inline-block; font-size: 12px; color: var(--dim); margin-top: 2px; }
+.whylink .ext { display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-top: 1.5px solid currentColor; border-right: 1.5px solid currentColor; vertical-align: 1px; }

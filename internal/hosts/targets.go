@@ -33,6 +33,11 @@ func StopArgs(short string) []string { return []string{"stop", short} }
 // id.
 func RemoveArgs(short string) []string { return []string{"rm", short} }
 
+// RespawnArgs builds the argument list for restarting a background session
+// by its short id, which keeps the session and starts its process again
+// with the options it was started with.
+func RespawnArgs(short string) []string { return []string{"respawn", short} }
+
 // AgentsArgs builds the argument list for listing sessions as JSON.
 func AgentsArgs() []string { return []string{"agents", "--json"} }
 

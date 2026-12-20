@@ -296,11 +296,11 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 	}
 
 	realProcs := procs.NewReal()
-	state.SetPIDChecker(realProcs.Exists)
+	state.UseRealProcessChecks(realProcs.Exists)
 
 	// release is idempotent, since it is both called explicitly at the
-	// normal end of this function (so the lock is gone before the closing
-	// "quit" log line is written) and deferred right after a successful
+	// normal end of this function, right after the closing "quit" log line,
+	// and deferred right after a successful
 	// Acquire, as a safety net against a panic leaving ccbabysitter.lock
 	// behind forever.
 	var lock *state.Lock
@@ -577,7 +577,10 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 	if opts.Service {
 		state.ClearServiceRunning(stateDir)
 	}
-	release()
+	// The quit line is written while the lock is still held, so it lands
+	// in Activity's file before a next copy can take the lock and add its
+	// start line.
 	log.Info("", "quit")
+	release()
 	return rc
 }

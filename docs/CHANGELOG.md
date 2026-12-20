@@ -2,6 +2,14 @@
 
 Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 published as MAJOR.MINOR.PATCH-<pre> under a heading of the same name. Patch for fixes with no visible change, minor for new or visibly changed behaviour, major when the state file or a flow changes so that old state is no longer valid. Bump when a build is handed out or put into use, not on every edit. Changes merged since the last release are listed under Unreleased until the next one.
 
+## 0.15.0 (2026-12-20)
+
+- Changed: Activity keeps its newest 500 entries in the state folder, in `activity.jsonl`, so the page and `ccbabysitter activity` show what happened before a restart or an upgrade, with the stop and start lines in between. The first start after upgrading brings the earlier entries in from `log.txt` (#14).
+- Added: a card warning (won't come back, Remote Control off, Stuck, not responding) and an Activity line about something CC Babysitter did by itself link to their entry in the docs' troubleshooting page with Why? (#36).
+- Changed: on a machine with wget and no curl, `install.sh` now stops, and installs nothing, when the download is redirected to an address that is not https://, as it already did with curl, or when its wget does not show the redirects, as wget2 does with -q (#9).
+- Fixed: on a Linux machine whose clock steps by minutes after boot, such as one without a hardware clock, a running CC Babysitter could take its own lock for a stale one: the commands said it was not running, and a second copy could start. Beside the lock it now also records the boot id and the process's start in ticks since boot, which a clock step leaves alone (#155).
+- Changed: when a session that had Remote Control comes back in the background without it, CC Babysitter tries once more: after 5 minutes it restarts the background copy with `claude respawn`, which keeps the conversation and its Remote Control link, and Activity says so. If Remote Control is still off 5 minutes after that, Activity and the card say how to switch it on (#152).
+
 ## 0.14.0 (2026-12-20)
 
 - Fixed: when the `claude` CLI refuses to bring a babysat session back because its saved conversation is no longer on disk, CC Babysitter stops at that first answer and ends the babysitting, and Activity says why, instead of trying three times and leaving it Stuck behind a Try again that cannot work (#153).

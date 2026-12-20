@@ -102,13 +102,13 @@ base_url() {
 
 # download URL FILE
 # curl is tried first, and for the default GitHub download it is held to
-# HTTPS and TLS 1.2 or later. wget cannot pin the protocol of a redirect
-# for a single download, so with wget the download relies on GitHub's
-# redirects staying on HTTPS. The SHA-256 check against checksums.txt
-# catches a damaged download, but checksums.txt comes over the same
-# channel, so it does not prove the file was not tampered with. With
-# CCBABYSITTER_DOWNLOAD_URL set, neither pin applies and the address is
-# used as given.
+# HTTPS and TLS 1.2 or later. wget cannot pin the protocol of a redirect,
+# so for the default download it prints the server's answers (-S), and a
+# redirect to any address that is not https:// throws the file away and
+# fails: the SHA-256 check against checksums.txt catches a damaged
+# download, but checksums.txt comes over the same channel, so it could not
+# catch a changed one. With CCBABYSITTER_DOWNLOAD_URL set, neither pin applies and
+# the address is used as given.
 download() {
 	if has curl; then
 		if [ -z "${CCBABYSITTER_DOWNLOAD_URL:-}" ]; then
@@ -116,6 +116,21 @@ download() {
 		else
 			curl -fsSL -o "$2" "$1"
 		fi
+	elif [ -z "${CCBABYSITTER_DOWNLOAD_URL:-}" ]; then
+		wget -q -S -O "$2" "$1" 2>"$2.headers" || { rm -f "$2" "$2.headers"; return 1; }
+		# A wget that prints no answers (wget2 with -q prints nothing)
+		# leaves the redirects unchecked, so that counts as a failure.
+		if ! grep -q '^[[:space:]]*HTTP/' "$2.headers"; then
+			rm -f "$2" "$2.headers"
+			die "this wget does not show the server's answers, so a redirect to http:// cannot be ruled out. Nothing was installed. Install curl and run this again."
+		fi
+		# A relative address stays on https; any address with a scheme must
+		# have https.
+		if grep -i -E '^[[:space:]]*location:[[:space:]]*[a-z][a-z0-9+.-]*:' "$2.headers" | grep -i -v -q -E '^[[:space:]]*location:[[:space:]]*https:'; then
+			rm -f "$2" "$2.headers"
+			die "the download of $1 was redirected to an address that is not https://, so nothing was installed. Install curl and run this again."
+		fi
+		rm -f "$2.headers"
 	else
 		wget -qO "$2" "$1"
 	fi
