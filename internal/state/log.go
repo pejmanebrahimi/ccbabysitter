@@ -100,8 +100,13 @@ func (l *Log) keepFeed(e Entry) {
 				buf.WriteByte('\n')
 			}
 		}
-		if os.WriteFile(l.feedPath, buf.Bytes(), fileMode) == nil {
+		// Written beside it and renamed over it, so a crash part way never
+		// leaves the history empty.
+		tmp := l.feedPath + ".tmp"
+		if os.WriteFile(tmp, buf.Bytes(), fileMode) == nil && os.Rename(tmp, l.feedPath) == nil {
 			l.feedLines = len(l.ring)
+		} else {
+			_ = os.Remove(tmp)
 		}
 		return
 	}
