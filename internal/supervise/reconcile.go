@@ -58,6 +58,7 @@ func (s *Supervisor) reconcile(ctx context.Context, snap observe.Snapshot) {
 	resumesLeft := 1
 	waiting := 0
 	changed = s.unstickTrusted() || changed
+	s.followRemoteControl(ctx, snap)
 	// The list is copied because acting on a watch can change the list, and
 	// an action reads the watch back out of the live state by id.
 	for _, w := range append([]state.Watch(nil), s.st.Watches...) {
@@ -300,6 +301,10 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 		}
 		s.logAuto(label, reason, msg)
 		s.rescued(w.SessionID, reason)
+		// Only a session that had Remote Control is promised it again.
+		if res.RCPending && cur.OriginRemoteControl {
+			s.waitForRC(w.SessionID)
+		}
 		return true, true
 	}
 

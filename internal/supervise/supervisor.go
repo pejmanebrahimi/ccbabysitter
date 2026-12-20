@@ -195,6 +195,11 @@ type Supervisor struct {
 	// babysat session's Claude Code version, to leave a background session
 	// to Claude Code while it starts it again on a new version.
 	versions map[string]versionNote
+	// rcWaits are the background copies started asking for Remote Control
+	// that had none yet, by session id, and rcGaveUp the ones that still
+	// had none after a restart. Both are only kept in memory.
+	rcWaits  map[string]rcWait
+	rcGaveUp map[string]bool
 	// removedCopies are the copies resumes forked and then stopped and
 	// removed, by short id, with when, so auto-babysit never adopts one.
 	removedCopies map[string]time.Time
@@ -257,6 +262,8 @@ func New(d Deps) *Supervisor {
 		trouble:       newCopyTrouble(),
 		handedBack:    map[string]handBack{},
 		versions:      map[string]versionNote{},
+		rcWaits:       map[string]rcWait{},
+		rcGaveUp:      map[string]bool{},
 		removedCopies: map[string]time.Time{},
 		stopped:       map[string]stoppedCopy{},
 		startedAt:     d.Now(),

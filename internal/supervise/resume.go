@@ -174,8 +174,9 @@ func (d *Deps) resumeBackground(ctx context.Context, id, name, cwd string, hasSa
 	if recovered {
 		msg += " after a second try without flags"
 	}
-	msg += ". " + d.remoteControlClause(ctx, id, short, askedForRC)
-	return short, Result{OK: true, Message: msg, ShortID: short}
+	clause := d.remoteControlClause(ctx, id, short, askedForRC)
+	msg += ". " + clause
+	return short, Result{OK: true, Message: msg, ShortID: short, RCPending: askedForRC && clause == rcNotConnectedYet}
 }
 
 // refusedAsAlreadyRunning reports whether the CLI turned a resume down

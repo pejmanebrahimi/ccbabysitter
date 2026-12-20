@@ -100,7 +100,11 @@ type WatchView struct {
 	RCOn bool `json:"remoteControl"`
 	// RCHint is the exact thing to do when Remote Control is off, and is
 	// empty when it is on.
-	RCHint       string `json:"rcHint"`
+	RCHint string `json:"rcHint"`
+	// RCGaveUp says Remote Control did not come up in the session's
+	// background copy, even after it was restarted once to ask again. RCHint
+	// then says so, with what to do.
+	RCGaveUp     bool   `json:"rcGaveUp,omitempty"`
 	AttachCmd    string `json:"attachCmd,omitempty"`
 	SSHAttachCmd string `json:"sshAttachCmd,omitempty"`
 	// Attached says a terminal is attached to the session's background
@@ -310,6 +314,10 @@ func (s *Supervisor) watchView(w state.Watch) WatchView {
 		out.Tree = treeView(s.trees[primary.PID], primary.StartedAt, s.deps.Now())
 		if !out.RCOn {
 			out.RCHint = RCHint(primary.Host, primary.ShortID)
+			if s.rcGaveUp[w.SessionID] && primary.Host == claude.HostBackground {
+				out.RCGaveUp = true
+				out.RCHint = "Remote Control did not come up, even after one restart. " + out.RCHint
+			}
 		}
 	}
 	out.Stats = s.stats[w.SessionID]

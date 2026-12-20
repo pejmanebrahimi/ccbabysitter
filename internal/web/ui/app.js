@@ -841,7 +841,11 @@
 
     show(f(node, "warning"), !!w.fallbackWarning);
     setText(f(node, "warning"), w.fallbackWarning || "");
-    var hint = w.state === "watching" && !w.remoteControl ? (w.rcHint || rcHintFor(w.host, w.shortId)) : "";
+    /* A watched session shows how to switch Remote Control on; a
+       background copy shows it only once Remote Control did not come up
+       even after a restart. */
+    var hint = w.state === "watching" && !w.remoteControl ? (w.rcHint || rcHintFor(w.host, w.shortId)) :
+      w.rcGaveUp ? w.rcHint : "";
     show(f(node, "rchint"), !!hint);
     setText(f(node, "rchint"), hint);
 

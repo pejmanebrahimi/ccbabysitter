@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 published as MAJOR.MINOR.PATCH-<pre> under a heading of the same name. Patch for fixes with no visible change, minor for new or visibly changed behaviour, major when the state file or a flow changes so that old state is no longer valid. Bump when a build is handed out or put into use, not on every edit. Changes merged since the last release are listed under Unreleased until the next one.
 
+## Unreleased
+
+- Changed: when a session that had Remote Control comes back in the background without it, CC Babysitter tries once more: after 5 minutes it restarts the background copy with `claude respawn`, which keeps the conversation and its Remote Control link, and Activity says so. If Remote Control is still off 5 minutes after that, Activity and the card say how to switch it on (#152).
+
 ## 0.14.0 (2026-12-20)
 
 - Fixed: when the `claude` CLI refuses to bring a babysat session back because its saved conversation is no longer on disk, CC Babysitter stops at that first answer and ends the babysitting, and Activity says why, instead of trying three times and leaving it Stuck behind a Try again that cannot work (#153).

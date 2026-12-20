@@ -404,6 +404,8 @@ func (s *Supervisor) toldCause(reason string) {
 // forget drops what is kept about the way down of a session that is no
 // longer babysat.
 func (s *Supervisor) forget(id string) {
+	delete(s.rcWaits, id)
+	delete(s.rcGaveUp, id)
 	delete(s.absent, id)
 	delete(s.lastHost, id)
 	delete(s.causes, id)

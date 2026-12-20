@@ -1,0 +1,170 @@
+package supervise
+
+import (
+	"context"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"ccbabysitter.dev/ccbabysitter/internal/claude"
+	"ccbabysitter.dev/ccbabysitter/internal/observe"
+	"ccbabysitter.dev/ccbabysitter/internal/state"
+)
+
+// rcFixture is a babysat session carried by a background copy that was
+// started asking for Remote Control, on a clock the test moves.
+type rcFixture struct {
+	f    *fixture
+	s    *Supervisor
+	id   string
+	base time.Time
+	mu   sync.Mutex
+	now  time.Time
+}
+
+func newRCFixture(t *testing.T) *rcFixture {
+	t.Helper()
+	r := &rcFixture{id: "2c2c2c2c-0000-4000-8000-000000000001", base: time.Now()}
+	r.now = r.base
+	r.f = newFixture(t, func([]string) (string, error) { return "restarted 2c2c2c2c", nil })
+	r.f.d.Now = func() time.Time {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return r.now
+	}
+	r.s = New(*r.f.d)
+	r.s.addWatchForTest(state.Watch{SessionID: r.id, ShortID: "2c2c2c2c", Name: "far-away", Cwd: "/home/dev/ws",
+		OriginHost: claude.HostDesktop, OriginRemoteControl: true, PromiseState: "fallback", HasSavedOptions: true})
+	r.s.waitForRC(r.id)
+	return r
+}
+
+// at moves the clock to after past base and runs the Remote Control check
+// with the background copy running, with Remote Control or without.
+func (r *rcFixture) at(after time.Duration, rc bool) {
+	r.mu.Lock()
+	r.now = r.base.Add(after)
+	r.mu.Unlock()
+	snap := observe.Snapshot{At: r.base.Add(after), Sessions: []claude.Session{{
+		ID: r.id, ShortID: "2c2c2c2c", PID: 9, Host: claude.HostBackground, Cwd: "/home/dev/ws", RemoteControl: rc,
+	}}}
+	// A whole pass, so the view reads the same snapshot.
+	r.s.reconcileForTest(snap)
+}
+
+func (r *rcFixture) respawns() int { return countCalls(r.f, "respawn 2c2c2c2c") }
+
+func (r *rcFixture) said(sub string) int {
+	n := 0
+	for _, e := range r.f.d.Log.Recent(50, "") {
+		if strings.Contains(e.Message, sub) {
+			n++
+		}
+	}
+	return n
+}
+
+// A background copy CC Babysitter started asking for Remote Control that
+// still has none after a while is restarted once, so it asks again, and
+// Activity says so. If it still has none after the restart, Activity says
+// that too, with what to do, and the card says it; once Remote Control
+// comes on, the card stops saying it.
+func TestRemoteControlThatDoesNotComeUpIsTriedOnceMore(t *testing.T) {
+	r := newRCFixture(t)
+	r.at(time.Minute, false)
+	if n := r.respawns(); n != 0 {
+		t.Fatalf("restarted before the wait was over: %v", r.f.r.CallList())
+	}
+	r.at(rcRetryAfter+time.Second, false)
+	r.at(rcRetryAfter+2*time.Second, false)
+	if n := r.respawns(); n != 1 {
+		t.Fatalf("want one restart, got %d: %v", n, r.f.r.CallList())
+	}
+	if r.said("restarted background copy 2c2c2c2c once, so it asks for Remote Control again") != 1 {
+		t.Fatalf("Activity does not say the copy was restarted: %v", r.f.d.Log.Recent(20, ""))
+	}
+	r.at(2*rcRetryAfter+3*time.Second, false)
+	r.at(3*rcRetryAfter, false)
+	if n := r.respawns(); n != 1 {
+		t.Fatalf("restarted more than once: %v", r.f.r.CallList())
+	}
+	if r.said("Remote Control is still off after the restart") != 1 {
+		t.Fatalf("Activity does not say once that it stayed off: %v", r.f.d.Log.Recent(20, ""))
+	}
+	w := r.s.View().Watches[0]
+	if !w.RCGaveUp || !strings.Contains(w.RCHint, "did not come up") {
+		t.Fatalf("the card does not say Remote Control did not come up: %+v", w)
+	}
+	r.at(3*rcRetryAfter+time.Second, true)
+	if w := r.s.View().Watches[0]; w.RCGaveUp {
+		t.Fatalf("the card still says it once Remote Control is on: %+v", w)
+	}
+}
+
+// When Remote Control comes up on its own within the wait, nothing is
+// restarted and Activity says nothing more.
+func TestRemoteControlThatComesUpIsLeftAlone(t *testing.T) {
+	r := newRCFixture(t)
+	r.at(time.Minute, true)
+	r.at(rcRetryAfter+time.Second, true)
+	if n := r.respawns(); n != 0 {
+		t.Fatalf("restarted a copy that has Remote Control: %v", r.f.r.CallList())
+	}
+	if r.said("Remote Control") != 0 {
+		t.Fatalf("Activity says something: %v", r.f.d.Log.Recent(20, ""))
+	}
+}
+
+// A resume that asked for Remote Control and did not see it connect in its
+// wait says so in its result, so the supervisor waits for it.
+func TestAResumeWithoutRemoteControlYetSaysSo(t *testing.T) {
+	f := newFixture(t, func(args []string) (string, error) {
+		if strings.HasPrefix(strings.Join(args, " "), "--bg --resume") {
+			return "backgrounded \u00b7 3d3d3d3d \u00b7 far", nil
+		}
+		return "", nil
+	})
+	_, res := f.d.resumeBackground(context.Background(), "3d3d3d3d-0000-4000-8000-000000000001", "far", "/home/dev/ws", false)
+	if !res.OK || !res.RCPending {
+		t.Fatalf("want an OK result waiting for Remote Control: %+v", res)
+	}
+}
+
+// A rescue whose copy has no Remote Control yet is waited for only when
+// the session had Remote Control before: one that never had it is not
+// restarted to get it.
+func TestOnlyASessionThatHadRemoteControlIsWaitedFor(t *testing.T) {
+	for _, had := range []bool{true, false} {
+		id := "4e4e4e4e-0000-4000-8000-000000000001"
+		f := newFixture(t, func(args []string) (string, error) {
+			a := strings.Join(args, " ")
+			switch {
+			case a == "agents --json":
+				return "[]", nil
+			case strings.HasPrefix(a, "--bg --resume"):
+				return "backgrounded \u00b7 4e4e4e4e \u00b7 far", nil
+			}
+			return "", nil
+		})
+		f.writeTranscript(t, "/home/dev/ws", id)
+		s := New(*f.d)
+		s.addWatchForTest(state.Watch{SessionID: id, ShortID: "4e4e4e4e", Cwd: "/home/dev/ws",
+			OriginHost: claude.HostTerminal, OriginRemoteControl: had, PromiseState: "inplace"})
+		at := time.Now()
+		for i := 1; i <= 5 && countCalls(f, "--bg --resume ") == 0; i++ {
+			s.reconcileForTest(observe.Snapshot{At: at.Add(time.Duration(i) * time.Second)})
+		}
+		if countCalls(f, "--bg --resume ") != 1 {
+			t.Fatalf("had=%v: not resumed: %v", had, f.r.CallList())
+		}
+		waiting := false
+		s.ask(func(context.Context) Result {
+			_, waiting = s.rcWaits[id]
+			return Result{OK: true}
+		})
+		if waiting != had {
+			t.Fatalf("had Remote Control %v, waited for it %v", had, waiting)
+		}
+	}
+}
