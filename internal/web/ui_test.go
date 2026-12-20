@@ -748,8 +748,8 @@ func TestTheBackgroundCard(t *testing.T) {
 		`"/open-terminal"`,
 		`node.classList.toggle("rescued", rescued)`,
 		`show(el(node, "attachbox"), !!w.attachCmd && !rescued)`,
-		// Remote Control that did not come up even after a restart is
-		// said on the In background card too.
+		// Remote Control that did not come up, after a restart or when none
+		// could be tried, is said on the In background card too.
 		`w.rcGaveUp ? w.rcHint : ""`,
 	} {
 		if !strings.Contains(app, want) {

@@ -105,10 +105,9 @@ base_url() {
 # HTTPS and TLS 1.2 or later. wget cannot pin the protocol of a redirect,
 # so for the default download it prints the server's answers (-S), and a
 # redirect to any address that is not https:// throws the file away and
-# fails: the
-# SHA-256 check against checksums.txt catches a damaged download, but
-# checksums.txt comes over the same channel, so it could not catch a
-# changed one. With CCBABYSITTER_DOWNLOAD_URL set, neither pin applies and
+# fails: the SHA-256 check against checksums.txt catches a damaged
+# download, but checksums.txt comes over the same channel, so it could not
+# catch a changed one. With CCBABYSITTER_DOWNLOAD_URL set, neither pin applies and
 # the address is used as given.
 download() {
 	if has curl; then

@@ -102,8 +102,8 @@ type WatchView struct {
 	// empty when it is on.
 	RCHint string `json:"rcHint"`
 	// RCGaveUp says Remote Control did not come up in the session's
-	// background copy, even after it was restarted once to ask again. RCHint
-	// then says so, with what to do.
+	// background copy, after one restart to ask again or when none could be
+	// tried. RCHint then says so, with what to do.
 	RCGaveUp     bool   `json:"rcGaveUp,omitempty"`
 	AttachCmd    string `json:"attachCmd,omitempty"`
 	SSHAttachCmd string `json:"sshAttachCmd,omitempty"`

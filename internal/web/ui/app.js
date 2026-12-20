@@ -849,8 +849,8 @@
     if (stateHelp) { el(node, "statehelp").hash = stateHelp; }
     show(el(node, "statehelp"), !!stateHelp);
     /* A watched session shows how to switch Remote Control on; a
-       background copy shows it only once Remote Control did not come up
-       even after a restart. */
+       background copy shows it only once Remote Control did not come up,
+       after one restart or when none could be tried. */
     var hint = w.state === "watching" && !w.remoteControl ? (w.rcHint || rcHintFor(w.host, w.shortId)) :
       w.rcGaveUp ? w.rcHint : "";
     show(f(node, "rchint"), !!hint);
@@ -1485,7 +1485,9 @@
       if (reason.indexOf(REASON_HELP[i][0]) === 0) { return REASON_HELP[i][1]; }
     }
     if (!entry.automatic || !reason) { return ""; }
-    return (entry.message || "").indexOf("resumed as background") === 0 ? "brought-back" : "could-not-bring-back";
+    /* A line brought in from an older log keeps its session in front of
+       the message. */
+    return /(^|: )resumed as background /.test(entry.message || "") ? "brought-back" : "could-not-bring-back";
   }
 
   function makeActivityNode(entry) {
