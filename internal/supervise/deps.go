@@ -28,6 +28,12 @@ type Deps struct {
 	ProjectsDir string
 	Now         func() time.Time
 
+	// DesktopSessionsDir is Claude Desktop's folder of session records,
+	// read to tell whether a session that came from Desktop was archived
+	// there. Empty skips that check, as on systems where the folder is not
+	// known.
+	DesktopSessionsDir string
+
 	// JobsDir is the CLI's folder of background job records, read to tell
 	// whether a session keeps saved options of its own. Empty skips that
 	// check, so only the real program, which sets it, ever reads ~/.claude.

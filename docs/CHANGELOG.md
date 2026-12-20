@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 published as MAJOR.MINOR.PATCH-<pre> under a heading of the same name. Patch for fixes with no visible change, minor for new or visibly changed behaviour, major when the state file or a flow changes so that old state is no longer valid. Bump when a build is handed out or put into use, not on every edit. Changes merged since the last release are listed under Unreleased until the next one.
 
+## Unreleased
+
+- Changed: a babysat session from Claude Desktop that you archive there is no longer brought back in the background. Its babysitting ends and Activity says why. CC Babysitter reads Desktop's own record of the session for this, only on macOS; when the record cannot be read, the session is brought back as before (#122).
+
 ## 0.13.0 (2026-12-19)
 
 - Changed: when CC Babysitter isn't installed, the Claude Code plugin sends you to https://ccbabysitter.dev/#install, which gives the install command for each system, instead of giving the command itself. Anthropic's plugin directory does not list plugins that hand out an install command not pinned to a version and checksum. The plugin's description, its README and its docs page say so (#149).

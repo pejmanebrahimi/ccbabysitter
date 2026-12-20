@@ -459,6 +459,7 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 
 			ProjectsDir:        claude.ProjectsDir(),
 			JobsDir:            claude.JobsDir(),
+			DesktopSessionsDir: claude.DesktopSessionsDir(),
 			DaemonLog:          claude.DaemonLogPath(),
 			Apps:               apps,
 			BootTime:           bootTime,

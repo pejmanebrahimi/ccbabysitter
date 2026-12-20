@@ -227,6 +227,20 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 	if s.daemonBusy(w) {
 		return false, false
 	}
+	// Archiving a session in Claude Desktop ends its process, which looks
+	// like a crash from here. The person meant it to go, so its
+	// babysitting ends. Only a session still carried by Desktop is judged
+	// this way: once a copy runs in the background, Desktop shows the
+	// session as crashed, and archiving that row says nothing about the
+	// copy. A record that cannot be read changes nothing. It is asked last,
+	// just before a resume, since reading Desktop's records costs more than
+	// every check above, and a copy Claude's list still shows running is
+	// adopted above rather than let go.
+	if w.OriginHost == claude.HostDesktop && w.PromiseState == "inplace" {
+		if archived, known := claude.DesktopArchived(s.deps.DesktopSessionsDir, w.SessionID); known && archived {
+			return s.endArchived(w.SessionID, label), false
+		}
+	}
 	s.deps.Log.Debug(label, "resuming: "+agentsSeen(list, w.SessionID, w.ShortID))
 	// A shutdown between the check above and the resume below would leave a
 	// resume that was cut short looking exactly like a session that refused
@@ -236,7 +250,6 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 	if ctx.Err() != nil {
 		return false, false
 	}
-
 	s.decideDesktopCause(w.SessionID)
 	reason := s.exitReason(w.SessionID, w.ShortID, w.LastResume)
 	s.announce(w.SessionID, reason)
@@ -911,6 +924,24 @@ func (s *Supervisor) endEmpty(id, label string) bool {
 	delete(s.absent, id)
 	delete(s.backoffUntil, id)
 	s.logAuto(label, EmptyReason, label+" ended before anything was said in it, so there is nothing to bring back.")
+	return true
+}
+
+// ArchivedReason is the reason given in the activity log when the
+// babysitting of a session ends because it was archived in Claude Desktop.
+const ArchivedReason = "archived in Claude Desktop"
+
+// endArchived ends the babysitting of id, which was archived in Claude
+// Desktop and so was meant to go, and says so in Activity. It reports
+// whether there was a watch to end.
+func (s *Supervisor) endArchived(id, label string) bool {
+	if s.find(id) == nil {
+		return false
+	}
+	s.removeWatch(id)
+	delete(s.absent, id)
+	delete(s.backoffUntil, id)
+	s.logAuto(label, ArchivedReason, label+" was archived in Claude Desktop, so it is no longer babysat.")
 	return true
 }
 
