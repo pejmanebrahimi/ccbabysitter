@@ -2,6 +2,7 @@ package supervise
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"ccbabysitter.dev/ccbabysitter/internal/claude"
@@ -14,6 +15,11 @@ import (
 // is given after that restart. Claude Code may need a few minutes to
 // refresh its sign-in before Remote Control can connect.
 const rcRetryAfter = 5 * time.Minute
+
+// respawnSettle is how long after a restart for Remote Control the session
+// being gone is not counted and not rescued: claude respawn ends the old
+// process before the new one has written its session file.
+const respawnSettle = time.Minute
 
 // RCRetryReason is the reason given in Activity for what is done about a
 // background copy whose Remote Control did not come up.
@@ -33,6 +39,13 @@ func (s *Supervisor) waitForRC(id string) {
 	delete(s.rcGaveUp, id)
 }
 
+// justRespawned reports whether the copy of id was restarted for Remote
+// Control less than respawnSettle ago.
+func (s *Supervisor) justRespawned(id string) bool {
+	at, ok := s.respawnedAt[id]
+	return ok && s.deps.Now().Sub(at) < respawnSettle
+}
+
 // backgroundCopyIn is the background copy of id in snap, if one runs.
 func backgroundCopyIn(snap observe.Snapshot, id string) (claude.Session, bool) {
 	for _, sn := range snap.All(id) {
@@ -47,21 +60,40 @@ func backgroundCopyIn(snap observe.Snapshot, id string) (claude.Session, bool) {
 // whose Remote Control comes up is done with. One that still has none
 // after rcRetryAfter is restarted once with claude respawn, which keeps
 // the session and its Remote Control link and asks for Remote Control
-// again. One that has none rcRetryAfter after that is given up on: Activity
-// says what to do, and the card says Remote Control did not come up until
-// it does. A copy that is not running is left to the rescue, which waits
-// afresh for the copy it starts.
+// again; one pass restarts at most one copy, and none just after the
+// computer wakes. One that has none rcRetryAfter after that, or that could
+// not be restarted, is given up on: Activity says what to do, and the card
+// says Remote Control did not come up until it does or the copy goes.
+//
+// Only the watch's own copy is restarted, and only while the watch is not
+// stuck and its session is carried in the background. A copy that is not
+// running before its restart is left to the rescue, which waits afresh for
+// the copy it starts; after its restart, it is given until the end of the
+// wait to come back.
 func (s *Supervisor) followRemoteControl(ctx context.Context, snap observe.Snapshot) {
 	for id := range s.rcGaveUp {
-		if bg, ok := backgroundCopyIn(snap, id); s.find(id) == nil || (ok && bg.RemoteControl) {
+		if bg, ok := backgroundCopyIn(snap, id); s.find(id) == nil || !ok || bg.RemoteControl {
 			delete(s.rcGaveUp, id)
 		}
 	}
+	for id, at := range s.respawnedAt {
+		if s.deps.Now().Sub(at) >= respawnSettle {
+			delete(s.respawnedAt, id)
+		}
+	}
+	respawnsLeft := 1
 	for id, wait := range s.rcWaits {
 		w := s.find(id)
-		bg, running := backgroundCopyIn(snap, id)
-		if w == nil || !running {
+		if w == nil {
 			delete(s.rcWaits, id)
+			continue
+		}
+		overdue := s.deps.Now().Sub(wait.since) >= rcRetryAfter
+		bg, running := backgroundCopyIn(snap, id)
+		if !running {
+			if !wait.retried || overdue {
+				delete(s.rcWaits, id)
+			}
 			continue
 		}
 		label := sessionLabel(w.Name, id)
@@ -72,20 +104,36 @@ func (s *Supervisor) followRemoteControl(ctx context.Context, snap observe.Snaps
 			}
 			continue
 		}
-		if s.deps.Now().Sub(wait.since) < rcRetryAfter || ctx.Err() != nil {
+		if !overdue || ctx.Err() != nil {
 			continue
 		}
-		if !wait.retried && claude.ValidShortID(bg.ShortID) {
-			out, err := s.deps.Runner.Run(ctx, w.Cwd, hosts.RespawnArgs(bg.ShortID)...)
-			if err == nil {
-				s.rcWaits[id] = rcWait{since: s.deps.Now(), retried: true}
-				s.logAuto(label, RCRetryReason, "restarted background copy "+bg.ShortID+" once, so it asks for Remote Control again")
-				continue
-			}
-			s.logAuto(label, RCRetryReason, "could not restart background copy "+bg.ShortID+": "+why(out, err))
+		if wait.retried {
+			delete(s.rcWaits, id)
+			s.rcGaveUp[id] = true
+			s.logAuto(label, RCRetryReason, "Remote Control is still off after the restart. "+RCHint(claude.HostBackground, bg.ShortID))
+			continue
 		}
-		delete(s.rcWaits, id)
-		s.rcGaveUp[id] = true
-		s.logAuto(label, RCRetryReason, "Remote Control is still off after the restart. "+RCHint(claude.HostBackground, bg.ShortID))
+		ours := strings.EqualFold(bg.ShortID, w.ShortID) && claude.ValidShortID(bg.ShortID)
+		carried := w.PromiseState == "fallback" || w.OriginHost == claude.HostBackground
+		if !ours || w.Paused || !carried {
+			delete(s.rcWaits, id)
+			s.rcGaveUp[id] = false
+			s.logAuto(label, RCRetryReason, "Remote Control is still off. "+RCHint(claude.HostBackground, bg.ShortID))
+			continue
+		}
+		if respawnsLeft == 0 || s.justWoke() {
+			continue
+		}
+		respawnsLeft--
+		out, err := s.deps.Runner.Run(ctx, w.Cwd, hosts.RespawnArgs(bg.ShortID)...)
+		if err != nil {
+			delete(s.rcWaits, id)
+			s.rcGaveUp[id] = false
+			s.logAuto(label, RCRetryReason, "could not restart background copy "+bg.ShortID+", so Remote Control is still off: "+why(out, err)+". "+RCHint(claude.HostBackground, bg.ShortID))
+			continue
+		}
+		s.rcWaits[id] = rcWait{since: s.deps.Now(), retried: true}
+		s.respawnedAt[id] = s.deps.Now()
+		s.logAuto(label, RCRetryReason, "restarted background copy "+bg.ShortID+" once, so it asks for Remote Control again")
 	}
 }

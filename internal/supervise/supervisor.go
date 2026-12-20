@@ -198,8 +198,12 @@ type Supervisor struct {
 	// rcWaits are the background copies started asking for Remote Control
 	// that had none yet, by session id, and rcGaveUp the ones that still
 	// had none after a restart. Both are only kept in memory.
-	rcWaits  map[string]rcWait
-	rcGaveUp map[string]bool
+	rcWaits map[string]rcWait
+	// rcGaveUp says, by session id, that Remote Control was given up on,
+	// and whether a restart was tried first. respawnedAt is when a copy
+	// was restarted to ask for it again.
+	rcGaveUp    map[string]bool
+	respawnedAt map[string]time.Time
 	// removedCopies are the copies resumes forked and then stopped and
 	// removed, by short id, with when, so auto-babysit never adopts one.
 	removedCopies map[string]time.Time
@@ -264,6 +268,7 @@ func New(d Deps) *Supervisor {
 		versions:      map[string]versionNote{},
 		rcWaits:       map[string]rcWait{},
 		rcGaveUp:      map[string]bool{},
+		respawnedAt:   map[string]time.Time{},
 		removedCopies: map[string]time.Time{},
 		stopped:       map[string]stoppedCopy{},
 		startedAt:     d.Now(),

@@ -2,6 +2,7 @@ package supervise
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -42,15 +43,37 @@ func newRCFixture(t *testing.T) *rcFixture {
 
 // at moves the clock to after past base and runs the Remote Control check
 // with the background copy running, with Remote Control or without.
-func (r *rcFixture) at(after time.Duration, rc bool) {
+// The clock moves in steps of a few seconds, with a pass at each, as it
+// does while the computer is awake: a jump of minutes would be taken for
+// a sleep.
+func (r *rcFixture) at(after time.Duration, rc bool) { r.run(after, rc, true) }
+
+// gone is at, with the background copy not running.
+func (r *rcFixture) gone(after time.Duration) { r.run(after, false, false) }
+
+func (r *rcFixture) run(after time.Duration, rc, running bool) {
 	r.mu.Lock()
-	r.now = r.base.Add(after)
+	from := r.now.Sub(r.base)
 	r.mu.Unlock()
-	snap := observe.Snapshot{At: r.base.Add(after), Sessions: []claude.Session{{
-		ID: r.id, ShortID: "2c2c2c2c", PID: 9, Host: claude.HostBackground, Cwd: "/home/dev/ws", RemoteControl: rc,
-	}}}
-	// A whole pass, so the view reads the same snapshot.
-	r.s.reconcileForTest(snap)
+	for t := from + 5*time.Second; ; t += 5 * time.Second {
+		if t > after {
+			t = after
+		}
+		r.mu.Lock()
+		r.now = r.base.Add(t)
+		r.mu.Unlock()
+		snap := observe.Snapshot{At: r.base.Add(t)}
+		if running {
+			snap.Sessions = []claude.Session{{
+				ID: r.id, ShortID: "2c2c2c2c", PID: 9, Host: claude.HostBackground, Cwd: "/home/dev/ws", RemoteControl: rc,
+			}}
+		}
+		// A whole pass, so the view reads the same snapshot.
+		r.s.reconcileForTest(snap)
+		if t >= after {
+			return
+		}
+	}
 }
 
 func (r *rcFixture) respawns() int { return countCalls(r.f, "respawn 2c2c2c2c") }
@@ -166,5 +189,55 @@ func TestOnlyASessionThatHadRemoteControlIsWaitedFor(t *testing.T) {
 		if waiting != had {
 			t.Fatalf("had Remote Control %v, waited for it %v", had, waiting)
 		}
+	}
+}
+
+// claude respawn ends the old process before the new one has written its
+// session file. The copy being gone for a moment after the restart is not
+// a rescue, and the wait carries on, so giving up still happens.
+func TestTheMomentARestartedCopyIsGoneIsNotARescue(t *testing.T) {
+	r := newRCFixture(t)
+	r.at(rcRetryAfter+time.Second, false)
+	if r.respawns() != 1 {
+		t.Fatalf("not restarted: %v", r.f.r.CallList())
+	}
+	r.gone(rcRetryAfter + 30*time.Second)
+	if n := countCalls(r.f, "--bg --resume "); n != 0 {
+		t.Fatalf("resumed beside the restarted copy: %v", r.f.r.CallList())
+	}
+	r.at(2*rcRetryAfter+5*time.Second, false)
+	if r.said("Remote Control is still off after the restart") != 1 {
+		t.Fatalf("the wait was dropped in the gap: %v", r.f.d.Log.Recent(20, ""))
+	}
+}
+
+// A stuck watch is never restarted on its own. Remote Control is given up
+// on without a restart, and nothing says a restart happened.
+func TestAStuckWatchIsNotRestartedForRemoteControl(t *testing.T) {
+	r := newRCFixture(t)
+	r.s.ask(func(context.Context) Result {
+		r.s.find(r.id).Paused = true
+		return Result{OK: true}
+	})
+	r.at(rcRetryAfter+time.Second, false)
+	if r.respawns() != 0 {
+		t.Fatalf("a stuck watch was restarted: %v", r.f.r.CallList())
+	}
+	if r.said("after the restart") != 0 || r.said("Remote Control is still off.") != 1 {
+		t.Fatalf("Activity does not say plainly that it is still off: %v", r.f.d.Log.Recent(20, ""))
+	}
+}
+
+// A restart that fails says so, and the card does not claim a restart.
+func TestARestartThatFailsIsNotCalledARestart(t *testing.T) {
+	r := newRCFixture(t)
+	r.f.r.SetRespond(func([]string) (string, error) { return "no such session", errors.New("exit status 1") })
+	r.at(rcRetryAfter+time.Second, false)
+	if r.said("could not restart background copy 2c2c2c2c") != 1 || r.said("after the restart") != 0 {
+		t.Fatalf("Activity does not say the restart failed: %v", r.f.d.Log.Recent(20, ""))
+	}
+	w := r.s.View().Watches[0]
+	if !w.RCGaveUp || strings.Contains(w.RCHint, "restart") {
+		t.Fatalf("the card claims a restart: %+v", w.RCHint)
 	}
 }

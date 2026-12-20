@@ -314,9 +314,13 @@ func (s *Supervisor) watchView(w state.Watch) WatchView {
 		out.Tree = treeView(s.trees[primary.PID], primary.StartedAt, s.deps.Now())
 		if !out.RCOn {
 			out.RCHint = RCHint(primary.Host, primary.ShortID)
-			if s.rcGaveUp[w.SessionID] && primary.Host == claude.HostBackground {
+			if restarted, gaveUp := s.rcGaveUp[w.SessionID]; gaveUp && primary.Host == claude.HostBackground {
 				out.RCGaveUp = true
-				out.RCHint = "Remote Control did not come up, even after one restart. " + out.RCHint
+				if restarted {
+					out.RCHint = "Remote Control did not come up, even after one restart. " + out.RCHint
+				} else {
+					out.RCHint = "Remote Control did not come up. " + out.RCHint
+				}
 			}
 		}
 	}

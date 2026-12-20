@@ -83,6 +83,10 @@ func (s *Supervisor) reconcile(ctx context.Context, snap observe.Snapshot) {
 			if s.leftToClaudeCode(ctx, w) {
 				continue
 			}
+			// A copy just restarted for Remote Control is coming back.
+			if s.justRespawned(w.SessionID) {
+				continue
+			}
 			if resumesLeft == 0 {
 				waiting++
 				continue
@@ -137,6 +141,13 @@ func (s *Supervisor) countAbsence(snap observe.Snapshot) {
 	}
 	var gone, again []state.Watch
 	for _, w := range s.st.Watches {
+		// A copy restarted to ask for Remote Control again is gone for a
+		// moment while its new process starts; that is not counted.
+		if s.justRespawned(w.SessionID) {
+			if _, ok := live[w.SessionID]; !ok {
+				continue
+			}
+		}
 		if running, ok := live[w.SessionID]; ok {
 			s.absent[w.SessionID] = 0
 			s.lastHost[w.SessionID] = watchedHost(w, running)
