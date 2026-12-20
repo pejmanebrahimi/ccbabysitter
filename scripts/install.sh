@@ -104,7 +104,8 @@ base_url() {
 # curl is tried first, and for the default GitHub download it is held to
 # HTTPS and TLS 1.2 or later. wget cannot pin the protocol of a redirect,
 # so for the default download it prints the server's answers (-S), and a
-# redirect to a plain http:// address throws the file away and fails: the
+# redirect to any address that is not https:// throws the file away and
+# fails: the
 # SHA-256 check against checksums.txt catches a damaged download, but
 # checksums.txt comes over the same channel, so it could not catch a
 # changed one. With CCBABYSITTER_DOWNLOAD_URL set, neither pin applies and
@@ -124,9 +125,11 @@ download() {
 			rm -f "$2" "$2.headers"
 			die "this wget does not show the server's answers, so a redirect to http:// cannot be ruled out. Nothing was installed. Install curl and run this again."
 		fi
-		if grep -i -q '^[[:space:]]*location:[[:space:]]*http:' "$2.headers"; then
+		# A relative address stays on https; any address with a scheme must
+		# have https.
+		if grep -i -E '^[[:space:]]*location:[[:space:]]*[a-z][a-z0-9+.-]*:' "$2.headers" | grep -i -v -q -E '^[[:space:]]*location:[[:space:]]*https:'; then
 			rm -f "$2" "$2.headers"
-			die "the download of $1 was redirected to a plain http:// address, so nothing was installed. Install curl and run this again."
+			die "the download of $1 was redirected to an address that is not https://, so nothing was installed. Install curl and run this again."
 		fi
 		rm -f "$2.headers"
 	else

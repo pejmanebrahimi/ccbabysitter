@@ -815,7 +815,7 @@ EOF
 # release files and prints the redirects the case wants on stderr, as
 # wget -S does.
 case_wget_redirects() {
-	for kind in http https silent; do
+	for kind in http ftp https silent; do
 		new_case "wget-redirect-$kind"
 		cat >"$c/shim/wget" <<EOF
 #!/bin/sh
@@ -826,9 +826,9 @@ EOF
 		chmod 755 "$c/shim/wget"
 		path="$c/shim:$work/fallback-bin"
 		run_install
-		if [ "$kind" = http ]; then
+		if [ "$kind" = http ] || [ "$kind" = ftp ]; then
 			expect_status 1
-			expect_out "was redirected to a plain http:// address, so nothing was installed"
+			expect_out "was redirected to an address that is not https://, so nothing was installed"
 			expect_absent "$c/home/.local"
 		elif [ "$kind" = silent ]; then
 			# A wget that prints no answers, as wget2 with -q does.
