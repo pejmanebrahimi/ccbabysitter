@@ -380,13 +380,13 @@ func (s *Supervisor) announce(id, reason string) {
 
 // rescued notes that id was brought back with reason: it now runs in the
 // background, and what explained its way down is done with. That includes
-// the Claude Code version it ran when it went: the copy just started is
-// this program's own, so if it goes too, that is never taken for Claude
-// Code restarting it after an update. A rescue that said Claude Desktop
+// the Claude Code version it ran when it went: the copy just started runs
+// the version installed now, so an update is blamed for its going only
+// when Claude Code moves past that version. A rescue that said Claude Desktop
 // closed gets its follow-up once the app is back.
 func (s *Supervisor) rescued(id, reason string) {
 	s.lastHost[id] = claude.HostBackground
-	delete(s.versions, id)
+	s.versions[id] = versionNote{version: s.installedKnown(id)}
 	delete(s.causes, id)
 	delete(s.wentAt, id)
 	delete(s.announced, id)
