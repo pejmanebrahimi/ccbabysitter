@@ -17,6 +17,14 @@ gofmt -l .
 
 To try the page without touching any real session, run `go run ./cmd/ccbabysitter --demo`.
 
+One test works with a real Claude Code: `TestRealClaude` in `cmd/ccbabysitter`. It starts real background sessions, stops them with `claude stop`, and checks that a babysat one comes back with Remote Control and an Activity entry that says why, while one that is not babysat stays down. It costs a few tokens, so it skips itself unless `CCB_E2E=1` is set. Run it only on a machine meant for testing, where Claude Code is logged in and CC Babysitter is not running, with `CCB_E2E_DIR` naming a folder Claude Code trusts:
+
+```
+CCB_E2E=1 CCB_E2E_DIR=/path/to/trusted/folder go test ./cmd/ccbabysitter -run TestRealClaude -v
+```
+
+Every release passes it on Linux and Windows first. To run it on a machine without Go, build it with `go test -c ./cmd/ccbabysitter` (with `GOOS` and `GOARCH` set for that machine) and run the program there with the same two variables set and `-test.run TestRealClaude -test.v`. Each run leaves two short conversations in Claude Code's own list on that machine.
+
 The writing of the README and the website is checked with [Vale](https://vale.sh), as CI does. Install it (`brew install vale`, or a release from its GitHub page), then run `vale README.md site` from the top of the tree. Error-level findings fail the check, and warnings and suggestions are advice. `.vale.ini` says which rules apply and why some are turned down, and the Go tests run Vale too when it is installed. The styles in `.vale/styles` are copied verbatim from their releases, and are the one exception to plain ASCII. A linter is only a floor: also read a changed page aloud, and check that it does one job.
 
 Some files are made from others: the plugin's references and the docs' command reference come from the help pages in `cmd/ccbabysitter/help.go`, and the docs' How it works page and the plugin's how-it-works file from sections of `README.md`. If you change either, run `go test ./cmd/ccbabysitter -update-reference` and commit what it rewrites. Until you do, a test fails.

@@ -40,6 +40,8 @@ The page and site tests run JavaScript under `node` and skip themselves when it 
 
 To look at the page without touching a real session: `go run ./cmd/ccbabysitter --demo`.
 
+`TestRealClaude` in `cmd/ccbabysitter` starts and stops real Claude Code sessions. It skips itself unless `CCB_E2E=1` is set; never set it on the user's own computer. It is for test machines only, as `CONTRIBUTING.md` says.
+
 ## Rules
 
 - **Never touch the user's real sessions from tests or while trying things out.** Tests use the fakes (`claude.NewFakeRunner`, `procs.NewFake`, the fakes in each package's tests) and temporary folders. Do not run the real binary against the user's machine unless they ask, and never end a process you did not start.
