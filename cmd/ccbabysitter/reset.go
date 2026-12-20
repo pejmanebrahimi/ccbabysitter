@@ -54,6 +54,6 @@ func resetFlow(dir string, in io.Reader, out io.Writer, isHeld func(string) bool
 // folder, the real terminal, and a lock check backed by real process
 // identity.
 func runReset() int {
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	return resetFlow(state.DefaultDir(), os.Stdin, os.Stdout, state.IsHeld)
 }

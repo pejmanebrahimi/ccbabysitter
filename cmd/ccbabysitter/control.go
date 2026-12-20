@@ -43,7 +43,7 @@ type controlEnv struct {
 func realControlEnv() controlEnv {
 	// The client trusts the saved page address only while a live copy
 	// holds the state folder's lock, which needs the real process check.
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	return controlEnv{
 		stateDir: state.DefaultDir(),
 		self: func(v supervise.View) (int, bool) {

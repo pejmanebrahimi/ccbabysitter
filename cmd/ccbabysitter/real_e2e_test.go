@@ -51,7 +51,7 @@ func TestRealClaude(t *testing.T) {
 	// A copy that already runs on this machine would see the test's
 	// sessions too, and could act on them. The real process check makes a
 	// lock left by a copy that has gone count as free.
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	if state.IsHeld(state.DefaultDir()) {
 		t.Fatal("CC Babysitter is already running on this machine; quit it first")
 	}

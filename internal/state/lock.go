@@ -21,9 +21,11 @@ func lockPath(dir string) string { return filepath.Join(dir, "ccbabysitter.lock"
 // apart from the lock, whose "<pid> <createMs>" every version reads.
 func identityPath(dir string) string { return filepath.Join(dir, "ccbabysitter.lock.id") }
 
-// identityOf names a process in a way the wall clock does not move. Tests
-// replace it.
-var identityOf = startid.Of
+// identityOf names a process in a way the wall clock does not move. It is
+// nil, and the identity is neither written nor read, until the real
+// process checks are wired in with UseRealProcessChecks, so a test that
+// fakes the process check is not overruled by its own live process.
+var identityOf func(pid int) (string, bool)
 
 // pidAlive is replaced at wiring time with a real process check, so this
 // package stays free of any process-inspection dependency.
@@ -50,7 +52,7 @@ func Acquire(dir string, createMs int64) (*Lock, error) {
 			_ = f.Close()
 			// Best effort: without it, the creation time alone decides, as
 			// before.
-			if id, ok := identityOf(os.Getpid()); ok {
+			if id, ok := identity(os.Getpid()); ok {
 				_ = os.WriteFile(identityPath(dir), []byte(fmt.Sprintf("%d %s", os.Getpid(), id)), fileMode)
 			} else {
 				_ = os.Remove(identityPath(dir))
@@ -135,7 +137,7 @@ func sameIdentity(dir string, pid int) bool {
 	if err != nil {
 		return false
 	}
-	now, ok := identityOf(pid)
+	now, ok := identity(pid)
 	return ok && strings.TrimSpace(string(saved)) == fmt.Sprintf("%d %s", pid, now)
 }
 
@@ -172,5 +174,25 @@ func (l *Lock) Release() {
 	_ = os.Remove(l.path)
 }
 
-// SetPIDChecker wires the real process-and-creation-time check used by IsHeld.
-func SetPIDChecker(f func(pid int, createMs int64) bool) { pidAlive = f }
+// SetPIDChecker sets the process-and-creation-time check used by IsHeld,
+// alone, and turns the start identity off. Tests use it with a fake.
+func SetPIDChecker(f func(pid int, createMs int64) bool) {
+	pidAlive = f
+	identityOf = nil
+}
+
+// UseRealProcessChecks wires the real process-and-creation-time check,
+// and with it the start identity that keeps a lock held through a clock
+// step on Linux.
+func UseRealProcessChecks(f func(pid int, createMs int64) bool) {
+	pidAlive = f
+	identityOf = startid.Of
+}
+
+// identity is identityOf, or nothing while it is not wired in.
+func identity(pid int) (string, bool) {
+	if identityOf == nil {
+		return "", false
+	}
+	return identityOf(pid)
+}

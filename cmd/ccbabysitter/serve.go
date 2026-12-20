@@ -296,7 +296,7 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 	}
 
 	realProcs := procs.NewReal()
-	state.SetPIDChecker(realProcs.Exists)
+	state.UseRealProcessChecks(realProcs.Exists)
 
 	// release is idempotent, since it is both called explicitly at the
 	// normal end of this function (so the lock is gone before the closing

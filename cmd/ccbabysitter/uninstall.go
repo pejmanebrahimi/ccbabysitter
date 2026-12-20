@@ -231,7 +231,7 @@ func runUninstall(args []string) int {
 	stateDir := state.DefaultDir()
 	// The page's key goes only to a copy whose lock names a live process,
 	// never to a stale address another account may listen on by now.
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	s := uninstallSystem()
 	if !a.keepFiles {
 		// Where this program is matters only when it is deleted. A copy in

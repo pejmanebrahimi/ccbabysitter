@@ -305,7 +305,7 @@ func TestStartEnvRefreshStopsWithItsContext(t *testing.T) {
 // with the key, when both files can be read and a live copy holds the
 // lock, and only that it is running otherwise.
 func TestAlreadyRunningLine(t *testing.T) {
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	dir := t.TempDir()
 	if got := alreadyRunningLine(dir, true); got != "CC Babysitter is already running." {
 		t.Fatalf("no files: %q", got)
@@ -383,7 +383,7 @@ func TestServiceOutputNeverCarriesTheKey(t *testing.T) {
 	holdLock(t, dir)
 	// Never go on to a real start: the lock must be seen as held by a live
 	// copy with the same check serve itself uses.
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	if !state.IsHeld(dir) {
 		t.Fatal("the lock this test holds is not seen as held")
 	}
@@ -476,7 +476,7 @@ func thisProcessStart(t *testing.T) int64 {
 	if !ok {
 		t.Skip("cannot read this process's start time here")
 	}
-	state.SetPIDChecker(procs.NewReal().Exists)
+	state.UseRealProcessChecks(procs.NewReal().Exists)
 	return createMs
 }
 

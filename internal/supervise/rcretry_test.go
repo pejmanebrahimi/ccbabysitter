@@ -22,6 +22,7 @@ type rcFixture struct {
 	base time.Time
 	mu   sync.Mutex
 	now  time.Time
+	busy bool
 }
 
 func newRCFixture(t *testing.T) *rcFixture {
@@ -67,6 +68,9 @@ func (r *rcFixture) run(after time.Duration, rc, running bool) {
 			snap.Sessions = []claude.Session{{
 				ID: r.id, ShortID: "2c2c2c2c", PID: 9, Host: claude.HostBackground, Cwd: "/home/dev/ws", RemoteControl: rc,
 			}}
+			if r.busy {
+				snap.Sessions[0].Status = "busy"
+			}
 		}
 		// A whole pass, so the view reads the same snapshot.
 		r.s.reconcileForTest(snap)
@@ -239,5 +243,21 @@ func TestARestartThatFailsIsNotCalledARestart(t *testing.T) {
 	w := r.s.View().Watches[0]
 	if !w.RCGaveUp || strings.Contains(w.RCHint, "restart") {
 		t.Fatalf("the card claims a restart: %+v", w.RCHint)
+	}
+}
+
+// A copy that is working is not restarted: the restart waits until it is
+// idle.
+func TestABusyCopyIsNotRestartedForRemoteControl(t *testing.T) {
+	r := newRCFixture(t)
+	r.busy = true
+	r.at(rcRetryAfter+30*time.Second, false)
+	if r.respawns() != 0 {
+		t.Fatalf("a busy copy was restarted: %v", r.f.r.CallList())
+	}
+	r.busy = false
+	r.at(rcRetryAfter+40*time.Second, false)
+	if r.respawns() != 1 {
+		t.Fatalf("not restarted once idle: %v", r.f.r.CallList())
 	}
 }

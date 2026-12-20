@@ -60,8 +60,9 @@ func backgroundCopyIn(snap observe.Snapshot, id string) (claude.Session, bool) {
 // whose Remote Control comes up is done with. One that still has none
 // after rcRetryAfter is restarted once with claude respawn, which keeps
 // the session and its Remote Control link and asks for Remote Control
-// again; one pass restarts at most one copy, and none just after the
-// computer wakes. One that has none rcRetryAfter after that, or that could
+// again; one pass restarts at most one copy, never one that is busy or has
+// a terminal attached, and just after the computer wakes every wait starts
+// again. One that has none rcRetryAfter after that, or that could
 // not be restarted, is given up on: Activity says what to do, and the card
 // says Remote Control did not come up until it does or the copy goes.
 //
@@ -80,6 +81,15 @@ func (s *Supervisor) followRemoteControl(ctx context.Context, snap observe.Snaps
 		if s.deps.Now().Sub(at) >= respawnSettle {
 			delete(s.respawnedAt, id)
 		}
+	}
+	// Just after the computer wakes, Claude Code may still be connecting
+	// on its own, and time asleep is no time waited: each wait starts again.
+	if s.justWoke() {
+		for id, wait := range s.rcWaits {
+			wait.since = s.deps.Now()
+			s.rcWaits[id] = wait
+		}
+		return
 	}
 	respawnsLeft := 1
 	for id, wait := range s.rcWaits {
@@ -121,7 +131,9 @@ func (s *Supervisor) followRemoteControl(ctx context.Context, snap observe.Snaps
 			s.logAuto(label, RCRetryReason, "Remote Control is still off. "+RCHint(claude.HostBackground, bg.ShortID))
 			continue
 		}
-		if respawnsLeft == 0 || s.justWoke() {
+		// A restart ends the process, so a copy that is working, or that a
+		// terminal is attached to, is left for a later pass.
+		if respawnsLeft == 0 || bg.Status == "busy" || s.deps.Procs.Attached(bg.ShortID) {
 			continue
 		}
 		respawnsLeft--

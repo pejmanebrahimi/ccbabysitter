@@ -75,7 +75,7 @@ type Client struct {
 // copy holds stateDir's single-instance lock. An address left behind by a
 // copy that crashed may name a port that another account's server listens
 // on now, and the folder's key must never be sent there. The caller wires
-// the real process check with state.SetPIDChecker. An address the person
+// the real process check with state.UseRealProcessChecks. An address the person
 // gives is their choice, and is used as it is, but the folder's key goes
 // with it only when it is the address the live copy saved: any other port
 // may be another account's server, or another copy such as a demo, and

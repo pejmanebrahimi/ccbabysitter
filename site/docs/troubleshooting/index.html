@@ -123,7 +123,7 @@
     </ul>
     <p>Remote Control is what lets you reach the session from your phone or the browser. Nothing outside a session can switch it on, so the card says how to do it in the session's own app.</p>
     <p>A session CC Babysitter brings back in the background usually has Remote Control on, and its Activity line says so. When the line says it is not connected yet, wait: the card shows when it is. When the line says it is off, attach to the session with the command it gives and type <code>/rc</code>.</p>
-    <p>A session that had Remote Control and comes back without it gets one more try. When the copy still has no Remote Control after 5 minutes, CC Babysitter restarts it once with <code>claude respawn</code>. That keeps the conversation and its Remote Control link, and the copy asks for Remote Control again. Claude Code may need those minutes to refresh its sign-in. If Remote Control is still off 5 minutes after the restart, Activity says so and the card says how to switch it on.</p>
+    <p>A session that had Remote Control and comes back without it gets one more try. When the copy still has no Remote Control after 5 minutes, CC Babysitter restarts it once with <code>claude respawn</code>. It never restarts a copy while it is working or a terminal is attached to it. That keeps the conversation and its Remote Control link, and starts the copy with Remote Control turned on again. Claude Code may need those minutes to refresh its sign-in. If Remote Control is still off 5 minutes after the restart, Activity says so and the card says how to switch it on.</p>
 
     <h2 id="not-responding">Not responding</h2>
     <ul class="msgs">
