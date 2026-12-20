@@ -107,8 +107,9 @@ func (s *Supervisor) lookAtParent(sn claude.Session) termProc {
 // does when the session ends in an orderly way, and the very shell that
 // started it still runs, quitSettle after the session was first seen
 // gone. wait is set while that is so but quitSettle has not passed, and
-// the session is then judged again on a later pass. A crash or a kill -9
-// leaves the file behind, and a closed window or a dropped SSH connection
+// the session is then judged again on a later pass. A plain kill, which
+// Claude Code answers by closing in order, looks the same. A crash or a
+// kill -9 leaves the file behind, and a closed window or a dropped SSH connection
 // ends the shell too, and those are brought back. A session whose parent
 // was not a shell, or whose file cannot be looked for, is brought back as
 // well.
