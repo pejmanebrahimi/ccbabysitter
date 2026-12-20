@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -614,18 +615,42 @@ func TestJSONKeysArePinned(t *testing.T) {
 	check("settings object", child(doc, "settings"), "autoBabysit,autostart,openBrowser,theme")
 }
 
-// status gives the address with the page's key, the one way to get it
-// again after the banner has scrolled away.
-func TestStatusShowsTheKeyedAddress(t *testing.T) {
+// status gives a one-time address from the running copy, the one way to
+// open the page again after the banner has scrolled away, and never the
+// key: each run gives a new address, which works once.
+func TestStatusShowsAOneTimeAddress(t *testing.T) {
 	env, _, ts := testEnv(t)
-	keyed := ts.URL + "/?token=" + state.ReadPageKey(env.stateDir)
+	key := state.ReadPageKey(env.stateDir)
+	re := regexp.MustCompile(`CC Babysitter 0\.4\.0 is running at (` + regexp.QuoteMeta(ts.URL) + `/\?token=[0-9a-f]{64})\n`)
 	code, out, _ := runCmd(t, env, "status")
-	if code != 0 || !strings.Contains(out, "CC Babysitter 0.4.0 is running at "+keyed+"\n") {
+	m := re.FindStringSubmatch(out)
+	if code != 0 || m == nil || strings.Contains(out, key) {
 		t.Fatalf("status = %d\n%s", code, out)
 	}
+	_, again, _ := runCmd(t, env, "status")
+	if m2 := re.FindStringSubmatch(again); m2 == nil || m2[1] == m[1] {
+		t.Fatalf("a second status gave %q after %q", again, m[1])
+	}
 	code, out, _ = runCmd(t, env, "status", "--json")
-	if doc := oneJSON(t, out); code != 0 || doc["url"] != keyed {
+	doc := oneJSON(t, out)
+	u, _ := doc["url"].(string)
+	if code != 0 || !strings.HasPrefix(u, ts.URL+"/?token=") || strings.Contains(out, key) {
 		t.Fatalf("status --json = %d %v", code, doc)
+	}
+	// The address opens the page once: the token swaps for the key, then
+	// for nothing.
+	tok := strings.TrimPrefix(m[1], ts.URL+"/?token=")
+	for i, want := range []int{http.StatusOK, http.StatusUnauthorized} {
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/api/key", strings.NewReader(`{"token":"`+tok+`"}`))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want {
+			t.Fatalf("use %d: %d, want %d", i+1, resp.StatusCode, want)
+		}
 	}
 }
 
@@ -650,11 +675,11 @@ func TestStatusNamesTheMachine(t *testing.T) {
 func TestStatusOnAHeadlessMachineGivesTheTunnel(t *testing.T) {
 	env, e, ts := testEnv(t)
 	e.view.URL = ts.URL
-	keyed := ts.URL + "/?token=" + state.ReadPageKey(env.stateDir)
 	env.headless = func() bool { return true }
 	code, out, _ := runCmd(t, env, "status")
 	if code != 0 || !strings.Contains(out, "connect from that computer with:\n  ssh -o ExitOnForwardFailure=yes ") ||
-		!strings.Contains(out, "then open "+keyed+" in its browser while that connection is open.\n") {
+		!regexp.MustCompile(`then open http://127\.0\.0\.1:\d+/\?token=[0-9a-f]{64} in its browser while that connection is open\.\n`).MatchString(out) ||
+		strings.Contains(out, state.ReadPageKey(env.stateDir)) {
 		t.Fatalf("status = %d\n%s", code, out)
 	}
 	env.headless = func() bool { return false }
@@ -1074,7 +1099,8 @@ func TestAStoppedSessionOnTheCommandLine(t *testing.T) {
 	_, before, _ := runCmd(t, env, "status")
 	e.view.NotRunning = nil
 	_, after, _ := runCmd(t, env, "status")
-	if before != after {
+	tokens := regexp.MustCompile(`token=[0-9a-f]{64}`)
+	if tokens.ReplaceAllString(before, "token=") != tokens.ReplaceAllString(after, "token=") {
 		t.Fatalf("status counts conversations that are not running:\n%s\n%s", before, after)
 	}
 }

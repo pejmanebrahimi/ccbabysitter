@@ -592,3 +592,141 @@ func TestTwoCopiesAreExplainedByTheWatchedOne(t *testing.T) {
 		t.Fatalf("reason %q", got)
 	}
 }
+
+// Claude Desktop pauses its idle sessions to free memory and keeps
+// running. Babysat sessions that go down within moments of each other while
+// it runs on are told as that pause, under one line, and their cards say
+// so. One alone, two far apart, or two first seen gone just after the
+// computer woke keep the plain line, and a Desktop that turns out to have
+// closed is told as closed.
+func TestSessionsDesktopPausesTogetherAreToldAsAPause(t *testing.T) {
+	paused := "Claude Desktop paused several sessions at once, as it does to free memory"
+	a := "aaaaaaaa-0000-4000-8000-000000000151"
+	b := "bbbbbbbb-0000-4000-8000-000000000151"
+	c := "cccccccc-0000-4000-8000-000000000151"
+	// run drives one-second passes over the sessions, each going down at
+	// its step in downAt, the first pass coming jump after the one before
+	// it. closeAt, when not 0, is the step from which Desktop looks closed.
+	// blipAt, when not 0, is a step at which b alone is missing for one look.
+	blipAt := 0
+	run := func(t *testing.T, downAt map[string]int, jump time.Duration, closeAt, steps int) (*fixture, *Supervisor) {
+		var ids []string
+		for _, id := range []string{a, b, c} {
+			if _, ok := downAt[id]; ok {
+				ids = append(ids, id)
+			}
+		}
+		f, s, apps, clock := handDesktop(t, ids...)
+		var up []claude.Session
+		for _, id := range ids {
+			up = append(up, inDesktop(id))
+		}
+		pass(s, clock, up...)
+		for i := 1; i <= steps; i++ {
+			d := time.Second
+			if i == 1 {
+				d = jump
+			}
+			*clock = clock.Add(d)
+			if closeAt != 0 && i == closeAt {
+				apps.set(AppsNow{DesktopKnown: true, DesktopVersion: "2.1.0"})
+			}
+			var running []claude.Session
+			for _, id := range ids {
+				switch {
+				case countCalls(f, "--bg --resume "+id) > 0:
+					running = append(running, inBackground(id))
+				case id == b && i == blipAt:
+				case i < downAt[id]:
+					running = append(running, inDesktop(id))
+				}
+			}
+			s.reconcileForTest(observe.Snapshot{At: *clock, Sessions: running})
+		}
+		return f, s
+	}
+	reasons := func(f *fixture) (rescues map[string]string, groups []string) {
+		rescues = map[string]string{}
+		for _, e := range activity(f) {
+			if e.Automatic && strings.HasPrefix(e.Message, "resumed as background") {
+				rescues[e.Session] = e.Reason
+			}
+			if strings.HasSuffix(e.Message, "babysat sessions went down.") {
+				groups = append(groups, e.Message)
+			}
+		}
+		return
+	}
+	all := func(t *testing.T, rescues map[string]string, n int, want string) {
+		t.Helper()
+		if len(rescues) != n {
+			t.Fatalf("rescues %q, want %d", rescues, n)
+		}
+		for id, r := range rescues {
+			if r != want {
+				t.Fatalf("%s: %q, want %q", id, r, want)
+			}
+		}
+	}
+
+	t.Run("together", func(t *testing.T) {
+		f, s := run(t, map[string]int{a: 1, b: 1, c: 1}, time.Second, 0, 20)
+		rescues, groups := reasons(f)
+		all(t, rescues, 3, paused)
+		if len(groups) != 1 || groups[0] != paused+": 3 babysat sessions went down." {
+			t.Fatalf("groups %q", groups)
+		}
+		for _, w := range s.View().Watches {
+			if w.BackgroundCause != paused {
+				t.Fatalf("card of %s says %q", w.ShortID, w.BackgroundCause)
+			}
+		}
+	})
+	t.Run("moments apart", func(t *testing.T) {
+		f, _ := run(t, map[string]int{a: 1, b: 4}, time.Second, 0, 25)
+		rescues, groups := reasons(f)
+		all(t, rescues, 2, paused)
+		if len(groups) != 1 {
+			t.Fatalf("groups %q", groups)
+		}
+	})
+	t.Run("beside one missing for a look", func(t *testing.T) {
+		blipAt = 1
+		defer func() { blipAt = 0 }()
+		f, _ := run(t, map[string]int{a: 1, b: 1000}, time.Second, 0, 20)
+		rescues, groups := reasons(f)
+		all(t, rescues, 1, desktopKeptRunning)
+		if len(groups) != 0 {
+			t.Fatalf("groups %q", groups)
+		}
+	})
+	t.Run("alone", func(t *testing.T) {
+		f, _ := run(t, map[string]int{a: 1}, time.Second, 0, 20)
+		rescues, groups := reasons(f)
+		all(t, rescues, 1, desktopKeptRunning)
+		if len(groups) != 0 {
+			t.Fatalf("groups %q", groups)
+		}
+	})
+	t.Run("far apart", func(t *testing.T) {
+		f, _ := run(t, map[string]int{a: 1, b: 40}, time.Second, 0, 60)
+		rescues, groups := reasons(f)
+		all(t, rescues, 2, desktopKeptRunning)
+		if len(groups) != 0 {
+			t.Fatalf("groups %q", groups)
+		}
+	})
+	t.Run("seen after a sleep", func(t *testing.T) {
+		f, _ := run(t, map[string]int{a: 1, b: 1}, 5*time.Minute, 0, 100)
+		rescues, groups := reasons(f)
+		all(t, rescues, 2, desktopKeptRunning)
+		if len(groups) != 0 {
+			t.Fatalf("groups %q", groups)
+		}
+	})
+	t.Run("then Desktop closed", func(t *testing.T) {
+		f, _ := run(t, map[string]int{a: 1, b: 1}, time.Second, 4, 20)
+		rescues, _ := reasons(f)
+		all(t, rescues, 2, desktopClosed)
+	})
+}

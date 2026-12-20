@@ -52,7 +52,9 @@ type launchDeps struct {
 	view      func(stateDir string) (supervise.View, error)
 	loginOn   func(stateDir string) error
 	launchURL func(stateDir string) (string, error)
-	open      func(url string) error
+	// printedURL asks the running copy for a one-time address to print.
+	printedURL func(stateDir string) (string, error)
+	open       func(url string) error
 }
 
 // realLaunchDeps talks to the running copy through the same local API the
@@ -86,6 +88,15 @@ func realLaunchDeps() launchDeps {
 				}
 				return err
 			})
+		},
+		printedURL: func(stateDir string) (string, error) {
+			var u string
+			err := withClient(stateDir, func(ctx context.Context, c *client.Client) error {
+				var err error
+				u, err = c.PrintedURL(ctx)
+				return err
+			})
+			return u, err
 		},
 		launchURL: func(stateDir string) (string, error) {
 			var u string
@@ -215,8 +226,13 @@ func runLauncher(out io.Writer, sc serviceControl, stateDir string, o launchOpti
 	if version == "" {
 		version = buildinfo.Version
 	}
-	keyed := state.KeyedURL(page.URL, state.ReadPageKey(stateDir))
-	fmt.Fprint(out, banner(version, keyed, o.Headless, user, address,
+	// The banner prints a one-time address from the copy just started,
+	// never the key, or the plain address when it gives none.
+	shown, err := d.printedURL(stateDir)
+	if err != nil {
+		shown = page.URL
+	}
+	fmt.Fprint(out, banner(version, shown, o.Headless, user, address,
 		view.Env.CLIVersion, view.Env.DesktopVersion, view.Env.VSCodeExtVersion,
 		backgroundClosing(server, view.Settings.Autostart)))
 
@@ -226,7 +242,7 @@ func runLauncher(out io.Writer, sc serviceControl, stateDir string, o launchOpti
 			err = d.open(u)
 		}
 		if err != nil {
-			fmt.Fprintf(out, "Could not open a browser: %s. Open %s yourself.\n", err, keyed)
+			fmt.Fprintf(out, "Could not open a browser: %s. Open %s yourself.\n", err, shown)
 		}
 	}
 	return 0

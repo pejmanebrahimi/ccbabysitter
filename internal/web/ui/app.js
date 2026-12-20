@@ -331,6 +331,71 @@
 
   /* ---------- talking to the server ---------- */
 
+  /* The page's key lives in this browser's localStorage, which belongs to
+     this address and port alone, and goes with every request as an
+     Authorization header. It is never a cookie: a browser sends a cookie
+     for 127.0.0.1 to every port on it, another account's server included. */
+  var KEY_STORE = "ccb.key";
+
+  function storedKey() {
+    try { return window.localStorage.getItem(KEY_STORE) || ""; } catch (err) { return ""; }
+  }
+
+  function keepKey(key) {
+    try { window.localStorage.setItem(KEY_STORE, key); } catch (err) { /* the page then asks again */ }
+  }
+
+  /* call is fetch with the page's key added. The key is read afresh each
+     time, so a key another tab kept is used from the next request on. */
+  function call(url, init) {
+    var opts = {};
+    var headers = {};
+    Object.keys(init || {}).forEach(function (k) { opts[k] = init[k]; });
+    Object.keys((init && init.headers) || {}).forEach(function (k) { headers[k] = init.headers[k]; });
+    var key = storedKey();
+    if (key) { headers.Authorization = "Bearer " + key; }
+    opts.headers = headers;
+    return fetch(url, opts);
+  }
+
+  /* addressToken answers the token in the address the page was opened
+     on: the key, a one-time printed or launch token, or null when there
+     was none. */
+  function addressToken() {
+    return new URLSearchParams(window.location.search).get("token");
+  }
+
+  /* dropToken takes the token out of the address and out of its entry in
+     the history. */
+  function dropToken() {
+    var params = new URLSearchParams(window.location.search);
+    params.delete("token");
+    var rest = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? "?" + rest : "") + window.location.hash);
+  }
+
+  /* takeKey swaps the token from the address for what to keep: the key
+     itself, for the key or a printed token, or for a launch token this
+     run's session. A token the server
+     does not take leaves whatever was kept before in place, so a link
+     with a wrong token cannot throw away a key that works. The token
+     leaves the address once the server has answered, and stays when it
+     did not answer, so a reload can try again. */
+  function takeKey() {
+    var token = addressToken();
+    if (!token) { return Promise.resolve(); }
+    return call("/api/key", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: token })
+    }).then(function (res) {
+      dropToken();
+      return res.ok ? res.json() : null;
+    }).then(function (body) {
+      if (body && body.key) { keepKey(body.key); }
+    }, function () { /* the stream says what is wrong */ });
+  }
+
   function statusMessage(status) {
     if (status === 401) { return "This needs the page's key. Run ccbabysitter to open the page again, or open the address ccbabysitter status prints."; }
     if (status === 403) { return "CC Babysitter refused that request. Open this page from the address it printed when it started."; }
@@ -349,7 +414,7 @@
      refusal that names a command to run by hand stays until it is
      dismissed, so the command can be selected and copied. */
   function send(method, url, payload, okMessage) {
-    return fetch(url, {
+    return call(url, {
       method: method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload || {})
@@ -373,7 +438,7 @@
      throwing a bare status code, so a caller that wants to show the person
      what went wrong has something worth showing. */
   function getJSON(url) {
-    return fetch(url).then(function (res) {
+    return call(url).then(function (res) {
       if (res.ok) { return res.json(); }
       return res.json().catch(function () { return null; }).then(function (body) {
         throw new Error(body && body.message ? body.message : statusMessage(res.status));
@@ -1184,7 +1249,7 @@
   /* postJSON sends payload and resolves with the status and the body,
      refusals included, so the caller can read why. */
   function postJSON(url, payload) {
-    return fetch(url, {
+    return call(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload || {})
@@ -1466,6 +1531,7 @@
     ["a saved conversation is there now", "nothing-to-bring-back"],
     ["the session is running again", "nothing-to-bring-back"],
     ["archived in Claude Desktop", "archived-in-desktop"],
+    ["quit in its terminal", "quit-in-terminal"],
     ["server auto-babysit", "adopted"],
     ["session found running elsewhere", "found-elsewhere"],
     ["session open in", "found-elsewhere"],
@@ -1733,7 +1799,7 @@
   /* putSetting sends one change and answers with what went wrong, or with
      nothing when it was saved. */
   function putSetting(change) {
-    return fetch("/api/settings", {
+    return call("/api/settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(change)
@@ -1810,9 +1876,6 @@
      few attempts are ordinary; five are not. */
   var attempts = 0;
   var PATIENCE = 5;
-  /* keyRefused is set while the server answers but does not take this
-     page's key, which no number of attempts will change. */
-  var keyRefused = false;
   /* quitHere is set once this page has asked CC Babysitter to quit, so the
      pill says how to start it again instead of counting attempts. It is
      cleared when the stream comes back, which is CC Babysitter running
@@ -1854,63 +1917,115 @@
     return body && body.message ? body.message : statusMessage(401);
   }
 
-  /* askWhyDown asks for the state while the stream is down. A server that
-     answers 401 is running, so the pill says the page needs its key rather
-     than calling it not running. A server that does not answer at all is
-     left to the count of attempts. */
-  function askWhyDown() {
-    fetch("/api/state").then(function (res) {
-      if (res.status !== 401) { return ""; }
-      return res.json().then(null, function () { return null; }).then(function (body) {
-        return keyRefusal(401, body);
-      });
-    }).then(function (text) {
-      if (!wasDropped) { return; }
-      keyRefused = !!text;
-      if (text) { reconnectSays(text, false); }
-    }, function () { /* not answering is what the attempts count */ });
+  /* frameOf reads one event-stream frame, the lines between two blank
+     lines, into its event name and its data, or null for a frame with no
+     data, such as the comment the server sends to keep the line open. */
+  function frameOf(text) {
+    var event = "message";
+    var data = [];
+    text.split("\n").forEach(function (line) {
+      var colon = line.indexOf(":");
+      if (colon <= 0) { return; }
+      var field = line.slice(0, colon);
+      var value = line.slice(colon + 1).replace(/^ /, "");
+      if (field === "event") { event = value; }
+      if (field === "data") { data.push(value); }
+    });
+    return data.length ? { event: event, text: data.join("\n") } : null;
   }
 
-  function connect() {
-    stream = new EventSource("/api/events");
-    stream.addEventListener("open", function () {
-      show($("#reconnect"), false);
-      backoff = 1000;
-      attempts = 0;
-      keyRefused = false;
-      quitHere = false;
-      reconnectSays("Reconnecting", true);
-      if (wasDropped) {
-        wasDropped = false;
-        /* Anything written while the stream was down never reached this
-           page, and the stream only carries what happens from now on. */
-        loadActivity();
-      }
-    });
-    stream.addEventListener("view", function (event) {
+  /* readFrames hands each frame of an event-stream body to onFrame as it
+     arrives, and settles when the body ends. */
+  function readFrames(body, onFrame) {
+    var reader = body.getReader();
+    var decoder = new TextDecoder();
+    var held = "";
+    function next() {
+      return reader.read().then(function (part) {
+        if (part.done) { return; }
+        held += decoder.decode(part.value, { stream: true });
+        var end = held.indexOf("\n\n");
+        while (end >= 0) {
+          var frame = frameOf(held.slice(0, end));
+          held = held.slice(end + 2);
+          if (frame) { onFrame(frame); }
+          end = held.indexOf("\n\n");
+        }
+        return next();
+      });
+    }
+    return next();
+  }
+
+  function streamOpened() {
+    show($("#reconnect"), false);
+    backoff = 1000;
+    attempts = 0;
+    quitHere = false;
+    reconnectSays("Reconnecting", true);
+    if (wasDropped) {
+      wasDropped = false;
+      /* Anything written while the stream was down never reached this
+         page, and the stream only carries what happens from now on. */
+      loadActivity();
+    }
+  }
+
+  function streamFrame(frame) {
+    if (frame.event === "view") {
       /* A copy that is quitting sends one last view on its way out, which
          must not hide the sentence saying it has quit. */
       if (!quitHere) { show($("#reconnect"), false); }
       backoff = 1000;
-      try { applyView(JSON.parse(event.data)); } catch (err) { /* a truncated frame is dropped */ }
-    });
-    stream.addEventListener("activity", function (event) {
-      try { addActivity(JSON.parse(event.data)); } catch (err) { /* same */ }
-    });
-    stream.addEventListener("error", function () {
-      if (stream) { stream.close(); stream = null; }
-      wasDropped = true;
-      attempts++;
-      show($("#reconnect"), true);
-      if (quitHere) {
-        reconnectSays(QUIT_SAYS, false);
-      } else if (attempts >= PATIENCE && !keyRefused) {
-        reconnectSays(downSays(state.view), false);
+      try { applyView(JSON.parse(frame.text)); } catch (err) { /* a truncated frame is dropped */ }
+    }
+    if (frame.event === "activity") {
+      try { addActivity(JSON.parse(frame.text)); } catch (err) { /* same */ }
+    }
+  }
+
+  /* streamDropped is the stream ending or failing. refusal is the
+     server's sentence when it is running but does not take this page's
+     key, which the pill then says rather than calling it not running. */
+  function streamDropped(refusal) {
+    stream = null;
+    wasDropped = true;
+    attempts++;
+    show($("#reconnect"), true);
+    if (quitHere) {
+      reconnectSays(QUIT_SAYS, false);
+    } else if (refusal) {
+      reconnectSays(refusal, false);
+    } else if (attempts >= PATIENCE) {
+      reconnectSays(downSays(state.view), false);
+    }
+    var wait = backoff;
+    backoff = Math.min(backoff * 2, 15000);
+    window.setTimeout(connect, wait);
+  }
+
+  /* connect opens the event stream with fetch, so the request can carry
+     the key in a header, which the browser's own event-stream reader
+     cannot send. A stream that a later connect
+     has replaced says nothing more. */
+  function connect() {
+    var mine = {};
+    stream = mine;
+    call("/api/events", { headers: { Accept: "text/event-stream" } }).then(function (res) {
+      if (!res.ok) {
+        return res.json().then(null, function () { return null; }).then(function (body) {
+          return keyRefusal(res.status, body);
+        });
       }
-      askWhyDown();
-      var wait = backoff;
-      backoff = Math.min(backoff * 2, 15000);
-      window.setTimeout(connect, wait);
+      if (stream !== mine) { return ""; }
+      streamOpened();
+      return readFrames(res.body, function (frame) {
+        if (stream === mine) { streamFrame(frame); }
+      }).then(function () { return ""; });
+    }).then(function (refusal) {
+      if (stream === mine) { streamDropped(refusal); }
+    }, function () {
+      if (stream === mine) { streamDropped(""); }
     });
   }
 
@@ -2054,15 +2169,17 @@
   function start() {
     wire();
     setActivity(activityWasOpen());
-    connect();
-    /* A page that comes up blank with nothing said is the worst thing to
-       be handed, so a refusal here is shown rather than swallowed. The
-       stream may still bring a view along afterwards. */
-    getJSON("/api/state").then(applyView, function (err) {
-      toast(err && err.message ? err.message : statusMessage(0), true);
-    });
-    loadActivity();
     tickTimes();
+    takeKey().then(function () {
+      connect();
+      /* A page that comes up blank with nothing said is the worst thing to
+         be handed, so a refusal here is shown rather than swallowed. The
+         stream may still bring a view along afterwards. */
+      getJSON("/api/state").then(applyView, function (err) {
+        toast(err && err.message ? err.message : statusMessage(0), true);
+      });
+      loadActivity();
+    });
   }
 
   /* loadActivity asks for the history and folds it into whatever the

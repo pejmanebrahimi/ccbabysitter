@@ -22,6 +22,9 @@ type fakeDeps struct {
 	loginOns int
 	opened   []string
 	openErr  error
+	// printErr is what asking the running copy for a printed address
+	// fails with, if it does.
+	printErr error
 }
 
 func (f *fakeDeps) deps(wait waitFunc) launchDeps {
@@ -36,6 +39,12 @@ func (f *fakeDeps) deps(wait waitFunc) launchDeps {
 			return f.loginErr
 		},
 		launchURL: func(string) (string, error) { return "http://127.0.0.1:47391/?token=onetime", nil },
+		printedURL: func(string) (string, error) {
+			if f.printErr != nil {
+				return "", f.printErr
+			}
+			return "http://127.0.0.1:47391/?token=printed", nil
+		},
 		open: func(u string) error {
 			f.opened = append(f.opened, u)
 			return f.openErr
@@ -83,7 +92,7 @@ func TestLauncherStartsADesktopCopyAndTurnsLoginStartOnOnce(t *testing.T) {
 		t.Fatalf("start reason %q", got)
 	}
 	got := out.String()
-	if !strings.Contains(got, "Page: "+pageAt+"/?token="+state.ReadPageKey(dir)+"\n") || !strings.Contains(got, "starts again when you log in. You can close this window.") || strings.Contains(got, "Ctrl+C") {
+	if !strings.Contains(got, "Page: "+pageAt+"/?token=printed\n") || strings.Contains(got, state.ReadPageKey(dir)) || !strings.Contains(got, "starts again when you log in. You can close this window.") || strings.Contains(got, "Ctrl+C") {
 		t.Fatalf("output:\n%s", got)
 	}
 	if len(d.opened) != 1 || d.opened[0] != pageAt+"/?token=onetime" {
@@ -286,11 +295,11 @@ func TestLauncherForInstall(t *testing.T) {
 	}
 }
 
-// The copy's page needs its key like any other copy's, and the address
-// printed once it answers carries that key. The key is read again on every
-// look, since a copy started for the first time writes it only as it
-// starts.
-func TestLauncherPageCarriesTheKey(t *testing.T) {
+// The copy's page needs its key like any other copy's, which the launcher
+// reads again on every look, since a copy started for the first time
+// writes it only as it starts. The address printed once it answers is the
+// one-time address the copy gives, on a server in the tunnel's line too.
+func TestLauncherPrintsNoKey(t *testing.T) {
 	t.Setenv("SSH_CONNECTION", "198.51.100.4 50000 203.0.113.7 22")
 	dir := filepath.Join(t.TempDir(), "ccbabysitter")
 	key := strings.Repeat("cd", 32)
@@ -313,7 +322,10 @@ func TestLauncherPageCarriesTheKey(t *testing.T) {
 	if rc := runLauncher(&out, f, dir, launchOptions{Headless: true, Server: true}, (&fakeDeps{view: desktopView()}).deps(wait)); rc != 0 {
 		t.Fatalf("rc %d, out %q", rc, out.String())
 	}
-	if want := "then open " + ts.URL + "/?token=" + key + " in its browser"; !strings.Contains(out.String(), want) {
+	if strings.Contains(out.String(), key) {
+		t.Fatalf("the key is printed:\n%s", out.String())
+	}
+	if want := "then open http://127.0.0.1:47392/?token=printed in its browser"; !strings.Contains(out.String(), want) {
 		t.Fatalf("missing %q in\n%s", want, out.String())
 	}
 }
@@ -454,5 +466,19 @@ func TestInstallScriptLeavesTheLauncherNote(t *testing.T) {
 	script := string(data)
 	if !strings.Contains(script, loginItemRewrittenReason) || !strings.Contains(script, "'"+state.LoginItemNoteFile+"'") {
 		t.Fatal("install.ps1 does not leave the launcher's note for a login item it rewrote")
+	}
+}
+
+// The banner prints a one-time address from the running copy, never the
+// key; when the copy gives none, it prints the plain address.
+func TestLauncherPrintsAOneTimeAddress(t *testing.T) {
+	dir := keyedDir(t)
+	d := &fakeDeps{view: desktopView(), printErr: errors.New("no answer")}
+	var out strings.Builder
+	if rc := runLauncher(&out, okService(), dir, launchOptions{NoOpen: true}, d.deps(answeringAt(pageAt))); rc != 0 {
+		t.Fatalf("rc %d:\n%s", rc, out.String())
+	}
+	if got := out.String(); !strings.Contains(got, "Page: "+pageAt+"\n") || strings.Contains(got, "token=") {
+		t.Fatalf("output:\n%s", got)
 	}
 }

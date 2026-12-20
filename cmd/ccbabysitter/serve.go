@@ -14,6 +14,7 @@ import (
 
 	"ccbabysitter.dev/ccbabysitter/internal/buildinfo"
 	"ccbabysitter.dev/ccbabysitter/internal/claude"
+	"ccbabysitter.dev/ccbabysitter/internal/client"
 	"ccbabysitter.dev/ccbabysitter/internal/hosts"
 	"ccbabysitter.dev/ccbabysitter/internal/observe"
 	"ccbabysitter.dev/ccbabysitter/internal/power"
@@ -51,8 +52,9 @@ type serveOptions struct {
 	// whose output goes to the systemd journal. Its output goes
 	// to the journal, which other accounts may be able to read and which
 	// keeps every restart's output, so it prints the page's plain address
-	// and never the key. The person gets the address with the key from
-	// the run that set the service up, and from ccbabysitter status.
+	// and never a token or the key. The person gets a one-time address
+	// from the run that set the service up, and from ccbabysitter status;
+	// the key stays in the page-key file.
 	Service bool
 
 	// onListen, when set, is called with the listener serve just opened,
@@ -185,20 +187,37 @@ func snapshotHasDesktop(snap observe.Snapshot) bool {
 }
 
 // alreadyRunningLine is what a run that finds another copy holding the
-// state folder says: where that copy's page is, with its key when withKey
-// is set, when what it needs can be read from stateDir and a live copy
-// still holds the lock, and only that it is running otherwise. Without a
-// live holder the saved address may be an old one that names another
-// account's server by now, which must not be handed the key.
-func alreadyRunningLine(stateDir string, withKey bool) string {
+// state folder says: where that copy's page is, with a one-time token from
+// that copy when withToken is set, when what it needs can be read from
+// stateDir and a live copy still holds the lock, and only that it is
+// running otherwise. Without a live holder the saved address may be an old
+// one that names another account's server by now, which must not be handed
+// the key. When the copy gives no token, the plain address is printed.
+func alreadyRunningLine(stateDir string, withToken bool) string {
 	u, key := state.PageURL(stateDir), state.ReadPageKey(stateDir)
 	if u == "" || key == "" || !state.IsHeld(stateDir) {
 		return "CC Babysitter is already running."
 	}
-	if !withKey {
-		return "CC Babysitter is already running: " + u
+	if withToken {
+		if printed, err := askPrintedURL(stateDir); err == nil {
+			return "CC Babysitter is already running: " + printed
+		}
 	}
-	return "CC Babysitter is already running: " + state.KeyedURL(u, key)
+	return "CC Babysitter is already running: " + u
+}
+
+// askPrintedURL asks the copy running for stateDir for a one-time address
+// to print. Tests replace it.
+var askPrintedURL = realAskPrintedURL
+
+func realAskPrintedURL(stateDir string) (string, error) {
+	c, err := client.New(stateDir, "")
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return c.PrintedURL(ctx)
 }
 
 // openInBrowser opens the page in a browser through open, with a one-time
@@ -249,12 +268,12 @@ func (e *clearError) Unwrap() error { return e.err }
 // that it could not remove the old page address, when that was it, and
 // otherwise that another copy is running, with its address as
 // alreadyRunningLine gives it.
-func claimFailureLine(stateDir string, err error, withKey bool) string {
+func claimFailureLine(stateDir string, err error, withToken bool) string {
 	var ce *clearError
 	if errors.As(err, &ce) {
 		return fmt.Sprintf("Could not clear the old page address in %s: %v", stateDir, ce.err)
 	}
-	return alreadyRunningLine(stateDir, withKey)
+	return alreadyRunningLine(stateDir, withToken)
 }
 
 // shouldOpenBrowser decides whether serve should open a browser window on
@@ -371,12 +390,6 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	pageURL := fmt.Sprintf("http://127.0.0.1:%d", port)
-	// keyed is the address a person opens: the page's address with its
-	// key. It is printed, except by the service, but never saved in
-	// page-url, logged, or handed to the program that opens a browser,
-	// which gets a one-time launch token instead; the page-url file and
-	// the page's own view keep the plain address.
-	keyed := state.KeyedURL(pageURL, key)
 	// Another run of this program, such as the one that started the
 	// systemd service, reads the port back from here. Failing to save it
 	// only means that run cannot say where the page is.
@@ -460,6 +473,7 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 			ProjectsDir:        claude.ProjectsDir(),
 			JobsDir:            claude.JobsDir(),
 			DesktopSessionsDir: claude.DesktopSessionsDir(),
+			SessionFileLeft:    func(pid int) bool { return claude.SessionFileLeft(claude.SessionsDir(), pid) },
 			DaemonLog:          claude.DaemonLogPath(),
 			Apps:               apps,
 			BootTime:           bootTime,
@@ -521,9 +535,18 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 
 	env := envAt()
 	settings := settingsAt()
-	shown := keyed
-	if opts.Service {
+	// shown is the address printed for a person to open: the page's
+	// address with a one-time printed token, never the key, except for a
+	// demo, whose key opens nothing real and serves for any number of
+	// commands with --url. The service prints the plain address, since its
+	// output goes to a log; the page-url file and the page's own view keep
+	// the plain address too.
+	shown := srv.PrintedURL(pageURL)
+	switch {
+	case opts.Service:
 		shown = pageURL
+	case opts.Demo:
+		shown = state.KeyedURL(pageURL, key)
 	}
 	closing := foregroundClosing
 	if opts.Service {
@@ -536,8 +559,8 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 			// The page is serving either way, so this is not a failure
 			// to start; it is something the person needs to know before
 			// they sit waiting for a window that is never coming. The
-			// person is given the address with the key, except from the
-			// service; the log, which is kept, gets the plain one.
+			// person is given the address printed above; the log, which
+			// is kept, gets the plain one.
 			fmt.Fprintf(stdout, "Could not open a browser: %s. Open %s yourself.\n", err, shown)
 			log.Error("", fmt.Sprintf("Could not open a browser: %s. Open %s yourself.", err, pageURL))
 		}

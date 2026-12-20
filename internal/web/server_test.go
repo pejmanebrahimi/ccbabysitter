@@ -73,13 +73,13 @@ const testID1 = "11111111-2222-4333-8444-555555555501"
 // testKey is the access key every test server here is built with.
 var testKey = strings.Repeat("ab", 32)
 
-// keyTransport sends testKey on every request that does not already carry
-// an Authorization header or a cookie of its own, the way the command line
-// sends the key, so tests about something else get past the key check.
+// keyTransport sends testKey in an Authorization header on every request
+// that does not already carry one, the way the command line and the page
+// send the key, so tests about something else get past the key check.
 type keyTransport struct{}
 
 func (keyTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if r.Header.Get("Authorization") == "" && r.Header.Get("Cookie") == "" {
+	if r.Header.Get("Authorization") == "" {
 		r = r.Clone(r.Context())
 		r.Header.Set("Authorization", "token "+testKey)
 	}
@@ -749,14 +749,8 @@ func TestLaunchHandsOutAOneTimeAddress(t *testing.T) {
 	if r.StatusCode != http.StatusOK || !got.OK {
 		t.Fatalf("launch = %d %+v", r.StatusCode, got)
 	}
-	launchToken(t, ts, got.URL)
-
-	resp := doPlainRequest(t, http.MethodGet, got.URL, nil, "")
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusSeeOther {
-		t.Fatalf("first use: %d", resp.StatusCode)
-	}
-	if c := keyCookie(t, ts, resp); c == nil || c.Value != s.session {
-		t.Fatalf("first use set %v, want this run's session", resp.Cookies())
+	tok := launchToken(t, ts, got.URL)
+	if code, key := postKey(t, ts, tok, nil); code != http.StatusOK || key != s.session {
+		t.Fatalf("first use: %d %q, want this run's session", code, key)
 	}
 }

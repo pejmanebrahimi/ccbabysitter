@@ -54,21 +54,25 @@ ccbabysitter status
 
 Tells whether CC Babysitter is running, at what address, how many sessions it
 sees, how many are babysat, and whether it keeps the computer awake. The address
-includes the page's key, so it opens the page in a browser as it is.
+carries a token that opens the page in a browser once, within 10 minutes, and is
+worth nothing after that; each run gives a new one. It never carries the page's
+key, which scripts read from the page-key file in the state folder.
 
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text, three lines:
-  CC Babysitter X.Y.Z is running at http://127.0.0.1:47391/?token=KEY
+  CC Babysitter X.Y.Z is running at http://127.0.0.1:47391/?token=TOKEN
   Sessions: 5, babysat: 2. Keeping the computer awake: yes
   Machine: build-box (Linux)
 Keeping the computer awake says yes, no, or not supported on this system. Where
@@ -80,7 +84,8 @@ your computer and the address to open there while it runs.
 
 With --json: {"schema":1,"running":true,"version":"...","url":"...","headless":false,
 "sessions":5,"babysat":2,"keepAwake":{"held":true,"supported":true},
-"machine":"build-box","system":"Linux"}.
+"machine":"build-box","system":"Linux"}. url is a one-time address like the one in
+the text, not the key.
 When it is not running, the sentence says so on stderr, the exit code is 3 and
 stdout is {"schema":1,"running":false} with --json. That is the answer, not an error.
 
@@ -116,13 +121,15 @@ stopped, which is the one the page offers, and Resume.
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: a header, then one line per session, columns separated by two spaces:
   ID       short id, 8 characters
@@ -181,13 +188,15 @@ always the session this command runs in. See ccbabysitter list.
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text lines, in this order: Id, Short id, Name, Also called, Folder, App, Also running
 in, Running, Scheduled task, Remote Control, Status, Babysat, State, Not responding,
@@ -242,13 +251,15 @@ Flags:
   --start-at-login   also start CC Babysitter when you log in, as the page's box does
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
 
@@ -286,13 +297,15 @@ always the session this command runs in. See ccbabysitter list.
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
 
@@ -333,13 +346,15 @@ always the session this command runs in. See ccbabysitter list.
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
 
@@ -384,13 +399,15 @@ Flags:
   --yes              confirm. Without it nothing is stopped
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
 
@@ -433,13 +450,15 @@ Flags:
   --trust            trust PATH for Claude Code first, when it does not yet
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
 
@@ -478,13 +497,15 @@ on Linux, and elsewhere trust gives the one-time command to run instead.
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
 
@@ -524,13 +545,15 @@ Flags:
   -n N               show at most N entries, 20 by default, 500 at most
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text, one line each: 2026-10-02 14:05:09  SESSION  MESSAGE
 The time is local, SESSION is - for entries about no session in particular, and
@@ -568,13 +591,15 @@ Shows the settings, or changes one. These are the page's settings.
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text, one line each: autostart: on, auto-babysit: on, open-browser: on, theme: auto.
 Changing one prints the answer, or Saved., and exits with 0, or with 1 when refused.
@@ -611,13 +636,15 @@ how to connect from another computer. It never starts CC Babysitter.
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
 
@@ -650,13 +677,15 @@ dies, and the computer may sleep, until you run ccbabysitter again.
 Flags:
   --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 
 Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
 

@@ -386,9 +386,15 @@ func runControl(name string, args []string, env controlEnv) int {
 
 	switch name {
 	case "status":
-		// status is how a person gets the address with the key again, so
-		// it gives that one.
-		return env.printStatus(a.json, c.KeyedURL(), view)
+		// status is how a person gets an address to open the page with
+		// again, so it gives one: a one-time address from the running
+		// copy, never the key itself, or the plain address when the copy
+		// cannot give one.
+		u, err := c.PrintedURL(ctx)
+		if err != nil {
+			u = c.URL()
+		}
+		return env.printStatus(a.json, u, view)
 	case "list":
 		return env.printList(a.json, view)
 	case "settings":
@@ -575,7 +581,14 @@ func (env controlEnv) printStatus(asJSON bool, url string, v supervise.View) int
 	case v.KeepAwake.Held:
 		awake = "yes"
 	}
-	fmt.Fprintf(env.stdout, "CC Babysitter %s is running at %s\n", v.Version, url)
+	headless := env.headless != nil && env.headless()
+	shown := url
+	if headless {
+		// The one-time address goes only on the line to open on the other
+		// computer, below.
+		shown = withoutToken(url)
+	}
+	fmt.Fprintf(env.stdout, "CC Babysitter %s is running at %s\n", v.Version, shown)
 	fmt.Fprintf(env.stdout, "Sessions: %d, babysat: %d. Keeping the computer awake: %s\n", len(sessions), babysat, awake)
 	if v.Env.Hostname != "" {
 		fmt.Fprintf(env.stdout, "Machine: %s (%s)\n", v.Env.Hostname, systemName(v.Env.Platform))
@@ -583,7 +596,7 @@ func (env controlEnv) printStatus(asJSON bool, url string, v supervise.View) int
 	// Run over ssh on a machine with no display, as open decides it, the
 	// address above only works here, so status also says how to reach the
 	// page from the computer the person is at, as the banner does.
-	if env.headless != nil && env.headless() {
+	if headless {
 		user, address := currentUserAndAddress(env.stateDir)
 		fmt.Fprint(env.stdout, tunnelLines(url, user, address))
 	}

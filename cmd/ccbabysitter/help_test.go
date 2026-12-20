@@ -135,20 +135,24 @@ func TestStopAndActivityPagesSayTheirLimits(t *testing.T) {
 	}
 }
 
-// The status page says its address carries the page's key, and every
-// control page names the no-key error and that --url takes the address
-// with the key.
+// The status page says its address works once and never carries the
+// page's key, and where the key is; every control page names the no-key
+// error and that --url takes a printed address or the key.
 func TestHelpNamesThePageKey(t *testing.T) {
 	var b bytes.Buffer
 	printCommandHelp(&b, "status")
-	if page := b.String(); !strings.Contains(page, "includes the page's key") || !strings.Contains(page, "/?token=") {
-		t.Errorf("the status page does not say its address carries the key:\n%s", page)
+	page := strings.Join(strings.Fields(b.String()), " ")
+	for _, want := range []string{"opens the page in a browser once, within 10 minutes", "never carries the page's key", "page-key file", "/?token=TOKEN"} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the status page does not say %q:\n%s", want, b.String())
+		}
 	}
 	for name := range controlCommands {
 		var h bytes.Buffer
 		printCommandHelp(&h, name)
-		for _, want := range []string{"no-key", "http://127.0.0.1:PORT/?token=KEY"} {
-			if !strings.Contains(h.String(), want) {
+		flat := strings.Join(strings.Fields(h.String()), " ")
+		for _, want := range []string{"no-key", "http://127.0.0.1:PORT/?token=TOKEN", "which works for one command", "with the page's key as TOKEN"} {
+			if !strings.Contains(flat, want) {
 				t.Errorf("the %s page has no %q", name, want)
 			}
 		}

@@ -19,6 +19,16 @@ func Dir() string {
 // SessionsDir returns the directory holding per-process session files.
 func SessionsDir() string { return filepath.Join(Dir(), "sessions") }
 
+// SessionFileLeft reports whether the session file of the process pid is
+// still in dir, the folder SessionsDir names. Claude Code removes it when a
+// session ends in an orderly way, and a crash or a kill leaves it. Only a
+// file that is surely not there counts as removed: anything that stops the
+// look, such as a folder that cannot be read, counts as left.
+func SessionFileLeft(dir string, pid int) bool {
+	_, err := os.Stat(filepath.Join(dir, fmt.Sprintf("%d.json", pid)))
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
 // ProjectsDir returns the directory holding per-project transcript folders.
 func ProjectsDir() string { return filepath.Join(Dir(), "projects") }
 

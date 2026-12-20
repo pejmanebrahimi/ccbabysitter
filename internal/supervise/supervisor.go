@@ -133,9 +133,15 @@ type Supervisor struct {
 	// when it was read, and pending a desktop app that looked closed and
 	// may turn out to have restarted for an update. rebooted says the
 	// computer restarted since the run before this one.
-	lastHost         map[string]claude.Host
-	causes           map[string]string
-	wentAt           map[string]time.Time // when each was first seen gone, for causes
+	lastHost map[string]claude.Host
+	causes   map[string]string
+	wentAt   map[string]time.Time // when each was first seen gone, for causes
+	// wentUnseen marks the sessions first seen gone just after the
+	// computer woke, which may have ended at any time while it slept.
+	wentUnseen map[string]bool
+	// terms is each babysat terminal session's process and the shell that
+	// started it, to tell a quit from a closed window.
+	terms            map[string]termProc
 	announced        map[string]bool
 	desktopVersion   string
 	desktopVersionAt time.Time
@@ -249,6 +255,8 @@ func New(d Deps) *Supervisor {
 		lastHost:      map[string]claude.Host{},
 		causes:        map[string]string{},
 		wentAt:        map[string]time.Time{},
+		wentUnseen:    map[string]bool{},
+		terms:         map[string]termProc{},
 		liveness:      map[string]Liveness{},
 		livenessAt:    map[string]time.Time{},
 		notResponding: map[string]bool{},

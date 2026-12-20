@@ -177,3 +177,34 @@ func TestValidID(t *testing.T) {
 		}
 	}
 }
+
+// Only a session file that is surely not there counts as removed: a
+// folder that cannot be read counts as a file left.
+func TestSessionFileLeft(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "41.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !SessionFileLeft(dir, 41) {
+		t.Error("a file that is there is not left")
+	}
+	if SessionFileLeft(dir, 42) {
+		t.Error("a file that is not there is left")
+	}
+	if SessionFileLeft(filepath.Join(dir, "missing"), 42) {
+		t.Error("a folder that is not there has the file")
+	}
+	if runtime.GOOS != "windows" && os.Getuid() != 0 {
+		locked := filepath.Join(dir, "locked")
+		if err := os.Mkdir(locked, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(locked, 0); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.Chmod(locked, 0o700) })
+		if !SessionFileLeft(locked, 42) {
+			t.Error("a folder that cannot be read counts the file as removed")
+		}
+	}
+}

@@ -47,8 +47,8 @@ type Server struct {
 	launch *launchTokens
 	// session is this run's own secret, which a launch token is exchanged
 	// for in place of the key: random, in memory only, never logged, and
-	// gone when the server is, so a cookie holding it stops working on a
-	// restart.
+	// gone when the server is, so a page holding it must be opened again
+	// after a restart.
 	session string
 
 	hub *eventHub
@@ -111,12 +111,21 @@ func (s *Server) Handler() http.Handler {
 }
 
 // LaunchURL is the address to open a browser on: pageURL with a new
-// one-time launch token in place of the key. It is exchanged for a cookie
-// holding this run's session on its first use within launchTokenLife, so
+// one-time launch token in place of the key. The page exchanges it for
+// this run's session on its first use within launchTokenLife, so
 // the key itself is never on the command line of the program that opens
 // the browser, and whoever uses the token first never gets the key.
 func (s *Server) LaunchURL(pageURL string) string {
 	return pageURL + "/?token=" + s.launch.issue()
+}
+
+// PrintedURL is the address to print for a person to open: pageURL with
+// a new printed token in place of the key. The page exchanges it for the
+// key on its first use within printedTokenLife, so the key itself is never
+// printed, and an address found later in scrollback or a browser's history
+// is worth nothing.
+func (s *Server) PrintedURL(pageURL string) string {
+	return pageURL + "/?token=" + s.launch.issuePrinted()
 }
 
 // OnQuit sets what POST /api/quit calls once it has answered: serve passes
@@ -148,6 +157,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 
 	mux.HandleFunc("POST /api/quit", s.handleQuit)
 	mux.HandleFunc("POST /api/launch", s.handleLaunch)
+	mux.HandleFunc("POST /api/address", s.handleAddress)
 
 	mux.HandleFunc("GET /api/activity", s.handleActivity)
 }
@@ -349,6 +359,25 @@ func (s *Server) handleLaunch(w http.ResponseWriter, r *http.Request) {
 		OK  bool   `json:"ok"`
 		URL string `json:"url"`
 	}{true, s.LaunchURL(s.engine.View().URL)})
+}
+
+// handleAddress answers a one-time address to print for a person to open
+// the page with: the commands that print the page's address, such as
+// ccbabysitter status, ask for it, so the key itself is never printed. The
+// address is the one the request was sent to, so a command that reached
+// this copy through an SSH tunnel gets an address on its own side of it,
+// but only when that is 127.0.0.1 with a port, the shape this program
+// prints: a name such as localhost can resolve to another address, where
+// another account may listen. Anything else gets the page's own address.
+func (s *Server) handleAddress(w http.ResponseWriter, r *http.Request) {
+	base := "http://" + r.Host
+	if !state.ValidPageURL(base) {
+		base = s.engine.View().URL
+	}
+	writeJSON(w, http.StatusOK, struct {
+		OK  bool   `json:"ok"`
+		URL string `json:"url"`
+	}{true, s.PrintedURL(base)})
 }
 
 // settingChanges names each setting, other than start at login, that

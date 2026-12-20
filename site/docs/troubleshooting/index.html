@@ -79,6 +79,7 @@
         <li><a href="#adopted">Babysat on its own on a server</a></li>
         <li><a href="#nothing-to-bring-back">Nothing to bring back</a></li>
         <li><a href="#archived-in-desktop">Archived in Claude Desktop</a></li>
+        <li><a href="#quit-in-terminal">Quit in its terminal</a></li>
         <li><a href="#not-logged-in">Claude Code is not logged in</a></li>
         <li><a href="#no-cli">The Claude Code CLI cannot be used</a></li>
         <li><a href="#page-key">The page needs its key</a></li>
@@ -154,6 +155,7 @@
       <li><code>Claude Desktop closed and updated from ...</code></li>
       <li><code>Claude Desktop restarted for an update from ...</code></li>
       <li><code>the session ended while Claude Desktop kept running</code></li>
+      <li><code>Claude Desktop paused several sessions at once, as it does to free memory</code></li>
       <li><code>VS Code closed, or the session ended in it</code></li>
       <li><code>its terminal or SSH connection closed, or the session was quit</code></li>
       <li><code>the background copy ended</code></li>
@@ -164,6 +166,7 @@
       <li><code>the process running it exited</code></li>
     </ul>
     <p>When a babysat session's app goes away, CC Babysitter starts the same session again in the background, under the same id. When that can be told, the Activity line says why the session went down. For example, Claude Desktop closed or updated, the computer restarted, or Claude Code ended it after it sat idle. When nothing tells, the line says only that its process exited.</p>
+    <p>When the computer runs short of memory, Claude Desktop pauses its idle sessions, several in the same moment, and keeps running. Sometimes more than one babysat session goes down in Claude Desktop together like that. Then Activity says Claude Desktop paused them, in one line for those sessions. A session that goes down alone while Claude Desktop runs on gets the plain line, since nothing tells a pause from a crash then. So does one first seen gone just after the computer woke, which may have ended at any time while it slept. Either way it keeps going in the background. <strong>Back to Desktop</strong> on its card takes it back there.</p>
     <p>After Claude Code updates itself, it moves each background session from a process on the old version to one on the new version. The session is gone for a moment. CC Babysitter leaves that to Claude Code for a minute, and says so in Activity. The minute counts only while the computer is awake. A session still gone after that is brought back as usual.</p>
     <p>Nothing needs doing. Reach the session from your phone. To go back to its app, use the card's <strong>Back to Desktop</strong>, <strong>Back to VS Code</strong> or <strong>End background copy</strong>. Some lines give one of these reasons but do not say the session was resumed. Those mean it could not be brought back: see the next entry.</p>
 
@@ -253,6 +256,14 @@
     <p>Archiving a session in Claude Desktop ends it. When a babysat session in Claude Desktop ends, CC Babysitter reads Desktop's record of it. When that record says the session is archived, its babysitting ends, nothing is started in the background, and Activity says so. To babysit it after all, make sure Claude Desktop no longer lists it as archived, and open it there so it runs. Then press <strong>Babysit</strong>.</p>
     <p>CC Babysitter only reads that record, and only on macOS. When the record cannot be read, the session is brought back as usual.</p>
 
+    <h2 id="quit-in-terminal">Quit in its terminal</h2>
+    <ul class="msgs">
+      <li><code>quit in its terminal</code></li>
+      <li><code>was quit in its terminal, so it is no longer babysat and was not started again</code></li>
+    </ul>
+    <p>Quitting a babysat session in its terminal, with <code>/exit</code> or Ctrl+C twice, ends its babysitting, and nothing is started in the background. CC Babysitter tells a quit from a lost window this way. After a quit, Claude Code has removed the session's file. The shell you started <code>claude</code> from still runs 10 seconds later. A closed window or a dropped SSH connection ends that shell too, and a crash or <code>kill -9</code> leaves the file behind. Those sessions are brought back as usual.</p>
+    <p>Sometimes <code>claude</code> was not started from a shell, for example as the command of a new terminal window. Then a quit cannot be told from a closed window, and the session is brought back. To end such a session without a rescue, unbabysit it first. Ending <code>claude</code> from another window with a plain <code>kill</code> looks like a quit too, since Claude Code then closes in order. A quit in the first seconds after you press <strong>Babysit</strong> can come before CC Babysitter has noted the shell, and that session is brought back. To babysit a session you quit after all, run <code>claude --resume</code> with it in a terminal, then press <strong>Babysit</strong>.</p>
+
     <h2 id="not-logged-in">Claude Code is not logged in</h2>
     <ul class="msgs">
       <li><code>Claude Code is not logged in on this machine ...</code></li>
@@ -276,8 +287,8 @@
       <li><code>could not save the page address ...</code></li>
       <li><code>Could not open a browser ...</code></li>
     </ul>
-    <p>The page only answers requests that carry its key. The key stays the same across restarts. A page that <code>ccbabysitter</code> opened for you is different: it works only until CC Babysitter restarts, for example after an update. Run <code>ccbabysitter</code> to open the page again. The address <code>ccbabysitter status</code> prints carries the key and keeps working after restarts.</p>
-    <p>A refused request means the page was not opened from that address. Too many pages means close a tab. When no browser could be opened, open the address the terminal shows, or the one <code>ccbabysitter status</code> prints: the Activity line has it without the key. When the key or the address could not be saved, check that CC Babysitter's state folder can be written.</p>
+    <p>The page only answers requests that carry its key. The key stays the same across restarts. A page that <code>ccbabysitter</code> opened for you is different: it works only until CC Babysitter restarts, for example after an update. Run <code>ccbabysitter</code> to open the page again. The address <code>ccbabysitter status</code> prints opens the page once, within 10 minutes; the page it opens keeps the key and keeps working after restarts. An address used before, or older than that, gets this message: run <code>ccbabysitter status</code> for a new one.</p>
+    <p>A refused request means the page was not opened from that address. Too many pages means close a tab. When no browser could be opened, open the address the terminal shows, or a new one from <code>ccbabysitter status</code>. The Activity line gives only the plain address, which does not open the page by itself. When the key or the address could not be saved, check that CC Babysitter's state folder can be written.</p>
 
     <h2 id="page-not-running">The page lost CC Babysitter</h2>
     <ul class="msgs">

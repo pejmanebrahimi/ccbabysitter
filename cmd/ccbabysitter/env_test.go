@@ -185,16 +185,23 @@ func TestReadmeNamesTheVerifiedCLIVersion(t *testing.T) {
 	}
 }
 
-// The banner prints the address with the page's key wherever it tells a
-// person to open the page, and the tunnel still forwards the plain port.
-// The address to open on the other computer is on the port the tunnel
-// takes there.
+// On a machine with no display, the banner's one-time token goes only on
+// the address to open on the other computer, on the port the tunnel takes
+// there, so it cannot be spent on the address here, which no browser can
+// open. The tunnel still forwards the plain port. At a screen the Page
+// line carries it.
 func TestBannerCarriesTheKeyedAddress(t *testing.T) {
 	token := "/?token=" + strings.Repeat("ab", 32)
 	keyed := "http://127.0.0.1:47391" + token
+	if b := banner("0.1.0", keyed, false, "dev", "203.0.113.7", "2.1.275", "", "", foregroundClosing); !contains(b, "Page: "+keyed+"\n") {
+		t.Fatalf("at a screen:\n%s", b)
+	}
 	b := banner("0.1.0", keyed, true, "dev", "203.0.113.7", "2.1.275", "", "", foregroundClosing)
+	if strings.Count(b, token) != 1 {
+		t.Fatalf("the token is printed %d times:\n%s", strings.Count(b, token), b)
+	}
 	for _, want := range []string{
-		"Page: " + keyed + "\n",
+		"Page: http://127.0.0.1:47391\n",
 		"  ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:47392:127.0.0.1:47391 dev@203.0.113.7\n",
 		"then open http://127.0.0.1:47392" + token + " in its browser while that connection is open.\n",
 	} {

@@ -76,13 +76,15 @@ always the session this command runs in. See ccbabysitter list.
 `
 	helpCommonFlags = `  --json             print one JSON document on stdout instead of text
   --url URL          talk to the copy at this page address instead of the saved one:
-                     http://127.0.0.1:PORT/?token=KEY as CC Babysitter prints it, or
-                     http://127.0.0.1:PORT without a key, which is only for your own
-                     running copy: the key saved on this machine goes only to the
-                     address that copy saved. To talk to another copy, such as a
-                     demo, pass the full address it printed, with ?token=.
-                     A key given here can be seen by other accounts while the
-                     command runs, so leave --url out for your own running copy
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
 `
 	helpNeverStarts = `A control command never starts CC Babysitter. Start it with ccbabysitter.
 `
@@ -121,10 +123,12 @@ var helpPages = map[string]string{
 		"ccbabysitter status",
 		`Tells whether CC Babysitter is running, at what address, how many sessions it
 sees, how many are babysat, and whether it keeps the computer awake. The address
-includes the page's key, so it opens the page in a browser as it is.`,
+carries a token that opens the page in a browser once, within 10 minutes, and is
+worth nothing after that; each run gives a new one. It never carries the page's
+key, which scripts read from the page-key file in the state folder.`,
 		"",
 		`Text, three lines:
-  CC Babysitter X.Y.Z is running at http://127.0.0.1:47391/?token=KEY
+  CC Babysitter X.Y.Z is running at http://127.0.0.1:47391/?token=TOKEN
   Sessions: 5, babysat: 2. Keeping the computer awake: yes
   Machine: build-box (Linux)
 Keeping the computer awake says yes, no, or not supported on this system. Where
@@ -136,7 +140,8 @@ your computer and the address to open there while it runs.
 
 With --json: {"schema":1,"running":true,"version":"...","url":"...","headless":false,
 "sessions":5,"babysat":2,"keepAwake":{"held":true,"supported":true},
-"machine":"build-box","system":"Linux"}.
+"machine":"build-box","system":"Linux"}. url is a one-time address like the one in
+the text, not the key.
 When it is not running, the sentence says so on stderr, the exit code is 3 and
 stdout is {"schema":1,"running":false} with --json. That is the answer, not an error.`,
 		`  ccbabysitter status

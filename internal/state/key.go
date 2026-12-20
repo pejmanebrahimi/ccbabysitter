@@ -86,8 +86,10 @@ func writePrivate(path string, data []byte) error {
 	return nil
 }
 
-// KeyedURL is the page address a person opens: the plain address with the
-// key, which the page swaps for a cookie on the first visit. With no key
+// KeyedURL is the plain page address with the key as its token, which the
+// page takes out of the address and keeps on the first visit. Only a demo
+// prints it, since a demo's key opens nothing real; every other copy
+// prints a one-time printed token in its place. With no key
 // it is the plain address, since a "?token=" with nothing after it would
 // only be refused.
 func KeyedURL(pageURL, key string) string {

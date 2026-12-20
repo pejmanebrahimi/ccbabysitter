@@ -305,6 +305,12 @@ type Procs interface {
 	// Attached reports whether a terminal is attached to the background
 	// session short: a `claude attach SHORT` process is running.
 	Attached(short string) bool
+	// Parent reports pid's parent process id.
+	Parent(pid int) (int, bool)
+	// Exe is the program of the process with this pid and creation time,
+	// and ok is false when that exact process is not alive or its program
+	// cannot be read.
+	Exe(pid int, createMs int64) (string, bool)
 }
 
 // attachArgs reports whether a process's arguments are those of
