@@ -19,6 +19,11 @@ type termProc struct {
 	shellMs  int64
 	hasShell bool
 	looked   bool
+	// procStart is the process's start as its session file recorded it, and
+	// crashed is set once the process was seen ended with its session file
+	// left. That file can be cleared away moments later, so it is kept.
+	procStart string
+	crashed   bool
 }
 
 // quitSettle is how long a session must have been gone, with its file
@@ -79,7 +84,7 @@ func (s *Supervisor) noteTerminals(snap observe.Snapshot) {
 // session's process: on Windows a parent pid is never updated when the
 // parent ends, and can name a process that took that pid over since.
 func (s *Supervisor) lookAtParent(sn claude.Session) termProc {
-	t := termProc{pid: sn.PID}
+	t := termProc{pid: sn.PID, procStart: sn.ProcStart}
 	p := s.deps.Procs
 	if !p.Alive(sn.PID, sn.ProcStart) {
 		return t
@@ -102,6 +107,23 @@ func (s *Supervisor) lookAtParent(sn claude.Session) termProc {
 	return t
 }
 
+// noteCrash remembers that the session id, not running any more, crashed or
+// was killed in its terminal: its process has ended and left its session
+// file. It is asked on every look from the first that misses the session,
+// before anything else is run, since Claude Code clears such files away
+// when it starts or lists its sessions. A process that is still ending may
+// yet remove them, so it is not judged.
+func (s *Supervisor) noteCrash(id string) {
+	t, ok := s.terms[id]
+	if !ok || t.crashed || s.deps.SessionFileLeft == nil || s.deps.Procs.Alive(t.pid, t.procStart) {
+		return
+	}
+	if s.deps.SessionFileLeft(t.pid) {
+		t.crashed = true
+		s.terms[id] = t
+	}
+}
+
 // quitInTerminal reports whether the session id, last seen in a terminal,
 // was quit there on purpose: Claude Code removed its session file, as it
 // does when the session ends in an orderly way, and the very shell that
@@ -115,7 +137,7 @@ func (s *Supervisor) lookAtParent(sn claude.Session) termProc {
 // well.
 func (s *Supervisor) quitInTerminal(id string) (quit, wait bool) {
 	t, ok := s.terms[id]
-	if !ok || !t.hasShell || s.deps.SessionFileLeft == nil {
+	if !ok || !t.hasShell || t.crashed || s.deps.SessionFileLeft == nil {
 		return false, false
 	}
 	if s.deps.SessionFileLeft(t.pid) || !s.deps.Procs.Exists(t.shell, t.shellMs) {

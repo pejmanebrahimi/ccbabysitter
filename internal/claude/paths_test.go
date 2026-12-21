@@ -191,6 +191,16 @@ func TestSessionFileLeft(t *testing.T) {
 	if SessionFileLeft(dir, 42) {
 		t.Error("a file that is not there is left")
 	}
+	// A crash whose .json file was cleared away since still has its key.
+	if err := os.WriteFile(filepath.Join(dir, "43.0c79ff.key"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !SessionFileLeft(dir, 43) {
+		t.Error("a key that is there is not left")
+	}
+	if SessionFileLeft(dir, 4) {
+		t.Error("another process's files are taken for this one's")
+	}
 	if SessionFileLeft(filepath.Join(dir, "missing"), 42) {
 		t.Error("a folder that is not there has the file")
 	}
