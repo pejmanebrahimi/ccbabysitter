@@ -373,7 +373,7 @@
   "url": "/docs/troubleshooting/#desktop-says-background",
   "page": "Troubleshooting",
   "section": "Claude Desktop says the session is running in the background",
-  "text": "That session is running in the background Only one copy of a session runs at a time. While CC Babysitter's background copy carries it, Claude Desktop shows this when you open the session, and may show \"Claude Code crashed\" for it. Press Back to Desktop on the session's card, or run ccbabysitter back with the session and --yes. Then open the session from Claude Desktop's sidebar. If Desktop shows \"Claude Code crashed\", press Try again there, and the session carries on. It stays babysat."
+  "text": "That session is running in the background Only one copy of a session runs at a time. While CC Babysitter's background copy carries it, Claude Desktop shows this when you open the session, and may show \"Claude Code crashed\" for it. Press Back to Desktop on the session's card, or run ccbabysitter back with the session and --yes. Then open the session from Claude Desktop's sidebar. If Desktop shows \"Claude Code crashed\", press Try again there, and the session carries on. It stays babysat. Desktop also lists other Claude Code sessions on the computer in its sidebar, background ones among them. Such a session still runs in the background while you look at it there, so its card on CC Babysitter's page keeps saying Background. Desktop only reads the conversation, which CC Babysitter cannot see."
  },
  {
   "url": "/docs/troubleshooting/#handed-back",
