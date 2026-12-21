@@ -16,3 +16,7 @@ func isTerminal(f *os.File) bool {
 	_, _, errno := syscall.Syscall(syscall.SYS_IOCTL, f.Fd(), ioctlGetTermios, uintptr(unsafe.Pointer(&t)))
 	return errno == 0
 }
+
+// withEscapes runs draw with f acting on colour escapes, as every terminal
+// here does.
+func withEscapes(_ *os.File, draw func()) { draw() }

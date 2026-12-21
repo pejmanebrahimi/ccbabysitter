@@ -8,6 +8,7 @@ Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 publish
 - Changed: Back to Desktop and Back to VS Code keep the session babysat. It waits on the Babysat list as handed back, is not brought back and does not keep the computer awake meanwhile, and is babysat as usual once it runs in its app again. Before, handing a session back ended its babysitting. `ccbabysitter back S --yes` does the same from the command line. `ccbabysitter stop` still ends the babysitting too. In `--json`, `state` can be `handedback` (#124).
 - Added: Back to Terminal, in the menu of a card in the background whose session came from a terminal, on a computer with a display. It ends the background copy and opens a terminal with the session in its folder, still babysat. End background copy stays, for ending the babysitting as well (#124).
 - Added: the troubleshooting page says why a session you look at in Claude Desktop's sidebar can still read Background on the page (#123).
+- Added: when `ccbabysitter` starts in a terminal, a small kangaroo from the page stands above what it prints. She shows only where the terminal has the colours and characters for her, never in a pipe or with `NO_COLOR` set (#22).
 
 ## 0.16.0 (2026-12-20)
 

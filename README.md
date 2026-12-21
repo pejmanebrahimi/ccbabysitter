@@ -126,7 +126,7 @@ Preview. CC Babysitter is early: it has been tested by hand, and there are no au
 
 - WSL is not supported.
 - The binaries are not signed, so Windows SmartScreen and macOS may warn before they run one.
-- A babysat session you close on purpose in VS Code, or end in Claude Desktop without archiving or deleting it, is currently started again in the background, just as if the app had crashed. Unbabysit it first if you mean to end it. In a terminal, a quit with `/exit` or Ctrl+C twice ends its babysitting, unless `claude` was not started from a shell.
+- A babysat session you close on purpose in VS Code, or end in Claude Desktop without archiving or deleting it there on macOS, is currently started again in the background, just as if the app had crashed. Unbabysit it first if you mean to end it. In a terminal, a quit with `/exit` or Ctrl+C twice ends its babysitting, unless `claude` was not started from a shell.
 - On a Linux desktop whose session has no `graphical-session.target`, such as some window managers started by hand, CC Babysitter does not start by itself at login. A plain `ccbabysitter` still starts it in the background.
 
 Behaviour and settings may change before 1.0. Please report problems by email to hello@ccbabysitter.dev or as [issues](https://github.com/pejmanebrahimi/ccbabysitter/issues/new/choose). Report a security problem privately instead, as [SECURITY.md](SECURITY.md) says. The page's About panel has your version details to copy, and how to update. What changed in each version is in `docs/CHANGELOG.md`.

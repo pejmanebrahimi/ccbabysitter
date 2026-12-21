@@ -554,6 +554,7 @@ func serve(ctx context.Context, opts serveOptions, stdout io.Writer) int {
 	if opts.Service {
 		closing = serviceClosing
 	}
+	greet(stdout)
 	fmt.Fprint(stdout, banner(version, shown, env.Headless, sshUser, sshAddress, env.CLIVersion, env.DesktopVersion, env.VSCodeExtVersion, closing))
 
 	if shouldOpenBrowser(opts.NoOpen, env.Headless, settings.AutoOpenBrowser) {

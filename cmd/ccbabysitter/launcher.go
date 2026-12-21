@@ -232,6 +232,7 @@ func runLauncher(out io.Writer, sc serviceControl, stateDir string, o launchOpti
 	if err != nil {
 		shown = page.URL
 	}
+	greet(out)
 	fmt.Fprint(out, banner(version, shown, o.Headless, user, address,
 		view.Env.CLIVersion, view.Env.DesktopVersion, view.Env.VSCodeExtVersion,
 		backgroundClosing(server, view.Settings.Autostart)))

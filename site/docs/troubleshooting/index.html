@@ -198,7 +198,7 @@
     </ul>
     <p>Only one copy of a session runs at a time. While CC Babysitter's background copy carries it, Claude Desktop shows this when you open the session, and may show "Claude Code crashed" for it.</p>
     <p>Press <strong>Back to Desktop</strong> on the session's card, or run <code>ccbabysitter back</code> with the session and <code>--yes</code>. Then open the session from Claude Desktop's sidebar. If Desktop shows "Claude Code crashed", press Try again there, and the session carries on. It stays babysat.</p>
-    <p>Desktop also lists other Claude Code sessions on the computer in its sidebar, background ones among them. Such a session still runs in the background while you look at it there, so its card on CC Babysitter's page keeps saying Background. Desktop only reads the conversation, which CC Babysitter cannot see.</p>
+    <p>Desktop also lists other Claude Code sessions on the computer in its sidebar, background ones among them. Such a session still runs in the background while you look at it there, so its card on CC Babysitter's page keeps saying Background. Desktop only reads the conversation file, and CC Babysitter cannot tell that it does.</p>
 
     <h2 id="handed-back">Handed back to its app</h2>
     <ul class="msgs">
@@ -207,7 +207,7 @@
       <li><code>Handed back to a terminal</code></li>
       <li><code>and handed it back to ...</code></li>
     </ul>
-    <p>You sent the session back from the background with <strong>Back to Desktop</strong>, <strong>Back to VS Code</strong> or <strong>Back to Terminal</strong>. It waits on the Babysat list for you to open it there. While it waits, CC Babysitter does not bring it back and does not keep the computer awake for it. Once it runs in an app again, it is babysat there as before.</p>
+    <p>You sent the session back from the background with <strong>Back to Desktop</strong>, <strong>Back to VS Code</strong> or <strong>Back to Terminal</strong>. It waits on the Babysat list for you to open it there. While it waits, CC Babysitter leaves it alone, and the computer may sleep. Once it runs in an app again, it is babysat there as before.</p>
     <p>If you no longer want it babysat, press <strong>Unbabysit</strong> on its card. If the terminal that opened was closed too soon, copy the command from the card and run it in any terminal.</p>
 
     <h2 id="phone-title">The phone shows another name for the session</h2>
