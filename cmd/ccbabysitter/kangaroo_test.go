@@ -72,6 +72,7 @@ func TestWhereTheKangarooShows(t *testing.T) {
 		{"few colours", "linux", true, env("TERM", "linux", "LANG", "en_US.UTF-8"), false},
 		{"dumb", "linux", true, env("TERM", "dumb", "LANG", "en_US.UTF-8"), false},
 		{"dumb inside a terminal with 24-bit colour", "linux", true, env("TERM", "dumb", "COLORTERM", "truecolor", "LANG", "en_US.UTF-8"), false},
+		{"a Linux console that sets COLORTERM", "linux", true, env("TERM", "linux", "COLORTERM", "truecolor", "LANG", "en_US.UTF-8"), false},
 		{"no locale", "linux", true, env("TERM", "xterm-256color"), false},
 		{"Windows Terminal", "windows", true, env("WT_SESSION", "x"), true},
 		{"an older Windows console", "windows", true, env(), false},

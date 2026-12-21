@@ -162,7 +162,7 @@ func (s *Supervisor) countAbsence(snap observe.Snapshot) {
 			delete(s.wentUnseen, w.SessionID)
 			continue
 		}
-		s.noteCrash(w.SessionID)
+		s.noteCrash(w.SessionID, snap)
 		switch s.absent[w.SessionID] {
 		case 0:
 			gone = append(gone, w)

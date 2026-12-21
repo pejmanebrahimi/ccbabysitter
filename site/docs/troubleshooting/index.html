@@ -207,7 +207,7 @@
       <li><code>Handed back to a terminal</code></li>
       <li><code>and handed it back to ...</code></li>
     </ul>
-    <p>You sent the session back from the background with <strong>Back to Desktop</strong>, <strong>Back to VS Code</strong> or <strong>Back to Terminal</strong>. It waits on the Babysat list for you to open it there. While it waits, CC Babysitter leaves it alone, and the computer may sleep. Once it runs in an app again, it is babysat there as before.</p>
+    <p>You sent the session back from the background with <strong>Back to Desktop</strong>, <strong>Back to VS Code</strong> or <strong>Back to Terminal</strong>. It waits on the Babysat list for you to open it there. While it waits, it is not brought back. It does not keep the computer awake either, though other babysat sessions still do. Once it runs in an app again, it is babysat there as before.</p>
     <p>If you no longer want it babysat, press <strong>Unbabysit</strong> on its card. If the terminal that opened was closed too soon, copy the command from the card and run it in any terminal.</p>
 
     <h2 id="phone-title">The phone shows another name for the session</h2>
@@ -276,7 +276,7 @@
       <li><code>quit in its terminal</code></li>
       <li><code>was quit in its terminal, so it is no longer babysat and was not started again</code></li>
     </ul>
-    <p>Quitting a babysat session in its terminal, with <code>/exit</code> or Ctrl+C twice, ends its babysitting, and nothing is started in the background. CC Babysitter tells a quit from a lost window this way. After a quit, Claude Code has removed the session's file. The shell you started <code>claude</code> from still runs 10 seconds later. A closed window or a dropped SSH connection ends that shell too, and a crash or <code>kill -9</code> leaves the file behind. Those sessions are brought back as usual.</p>
+    <p>Quitting a babysat session in its terminal, with <code>/exit</code> or Ctrl+C twice, ends its babysitting, and nothing is started in the background. CC Babysitter tells a quit from a lost window this way. After a quit, Claude Code has removed the session's file. The shell you started <code>claude</code> from still runs 10 seconds later. A closed window or a dropped SSH connection ends that shell too, and a crash or <code>kill -9</code> leaves the file behind. Those sessions are brought back as usual. So is one that ends in the same moment as another Claude Code session starts, since that can clear the file away.</p>
     <p>Sometimes <code>claude</code> was not started from a shell, for example as the command of a new terminal window. Then a quit cannot be told from a closed window, and the session is brought back. To end such a session without a rescue, unbabysit it first. Ending <code>claude</code> from another window with a plain <code>kill</code> looks like a quit too, since Claude Code then closes in order. A quit in the first seconds after you press <strong>Babysit</strong> can come before CC Babysitter has noted the shell, and that session is brought back. To babysit a session you quit after all, run <code>claude --resume</code> with it in a terminal, then press <strong>Babysit</strong>.</p>
 
     <h2 id="not-logged-in">Claude Code is not logged in</h2>

@@ -178,6 +178,66 @@ func TestACrashWhoseFilesAreClearedAwayIsStillACrash(t *testing.T) {
 	}
 }
 
+// Another Claude Code session that starts right after a crash can clear the
+// files away before the first look. It started between the last look that
+// saw the session and the first that missed it, so nothing tells a quit,
+// and the session is brought back. One started after a quit was seen is no
+// such sign: people quit one session and start the next.
+func TestAnotherSessionStartingAroundTheEnd(t *testing.T) {
+	const pid, shell = 4100, 4000
+	for _, c := range []struct {
+		name    string
+		started time.Duration // after the last look that saw the session
+		back    bool
+	}{
+		{"its process started then, its session later", 20 * time.Second, true},
+		{"started before the first look that missed it", 2 * time.Second, true},
+		{"started after the quit was seen", 9 * time.Second, false},
+		{"ran all along", -time.Hour, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			id := "dddddddd-0000-4000-8000-000000000028"
+			f := newFixture(t, nil)
+			f.r.SetRespond(resumeWithRC(f))
+			clock := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+			f.d.Now = func() time.Time { return clock }
+			f.p.SetAlive(pid, true)
+			f.p.SetParent(pid, shell)
+			f.p.SetAlive(shell, true)
+			f.p.SetCreateTime(shell, 1000)
+			f.p.SetCreateTime(pid, 1500)
+			f.p.SetExe(shell, "/bin/bash")
+			f.d.SessionFileLeft = func(int) bool { return false }
+			s := New(*f.d)
+			f.writeTranscript(t, "/home/dev/ws", id)
+			s.addWatchForTest(state.Watch{SessionID: id, ShortID: id[:8], Cwd: "/home/dev/ws",
+				OriginHost: claude.HostTerminal, PromiseState: "inplace", HasSavedOptions: true})
+			run := func(sessions ...claude.Session) {
+				clock = clock.Add(5 * time.Second)
+				s.reconcileForTest(observe.Snapshot{At: clock, Sessions: sessions})
+			}
+			run(claude.Session{ID: id, PID: pid, Host: claude.HostTerminal})
+			other := claude.Session{ID: "eeeeeeee-0000-4000-8000-000000000028", PID: 6100, Host: claude.HostTerminal, StartedAt: clock.Add(c.started)}
+			ahead := c.back && c.started > 5*time.Second
+			if ahead {
+				f.p.SetAlive(6100, true)
+				f.p.SetCreateTime(6100, clock.Add(2*time.Second).UnixMilli())
+			}
+			f.p.SetAlive(pid, false)
+			for i := 0; i < 6; i++ {
+				if !ahead && clock.Add(5*time.Second).Before(other.StartedAt) {
+					run()
+					continue
+				}
+				run(other)
+			}
+			if back := countCalls(f, "--bg --resume "+id) > 0; back != c.back {
+				t.Fatalf("brought back %v, want %v: %v", back, c.back, activity(f))
+			}
+		})
+	}
+}
+
 // A quit takes a moment: its files can still be there while its process
 // ends, and that is not held against it.
 func TestAQuitCaughtWhileItEndsIsStillAQuit(t *testing.T) {

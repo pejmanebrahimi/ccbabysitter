@@ -82,7 +82,7 @@ func showsKangaroo(goos string, terminal bool, getenv func(string) string) bool 
 	// COLORTERM is inherited by a plainer terminal started from this one,
 	// so what TERM rules out stays ruled out.
 	term := getenv("TERM")
-	if term == "" || term == "dumb" || (!strings.Contains(term, "256color") && getenv("COLORTERM") == "") {
+	if term == "" || term == "dumb" || term == "linux" || strings.HasPrefix(term, "vt") || (!strings.Contains(term, "256color") && getenv("COLORTERM") == "") {
 		return false
 	}
 	locale := getenv("LC_ALL")

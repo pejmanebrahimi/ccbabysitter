@@ -24,6 +24,9 @@ type termProc struct {
 	// left. That file can be cleared away moments later, so it is kept.
 	procStart string
 	crashed   bool
+	// seenAt is the last look that saw the process run, and goneAt when
+	// its file was first looked for after that.
+	seenAt, goneAt time.Time
 }
 
 // quitSettle is how long a session must have been gone, with its file
@@ -72,10 +75,12 @@ func (s *Supervisor) noteTerminals(snap observe.Snapshot) {
 		if s.find(id) == nil {
 			continue
 		}
-		if t, ok := s.terms[id]; ok && t.pid == sn.PID && t.looked {
-			continue
+		t, ok := s.terms[id]
+		if !ok || t.pid != sn.PID || t.procStart != sn.ProcStart || !t.looked {
+			t = s.lookAtParent(sn)
 		}
-		s.terms[id] = s.lookAtParent(sn)
+		t.seenAt, t.goneAt, t.crashed = snap.At, time.Time{}, false
+		s.terms[id] = t
 	}
 }
 
@@ -107,21 +112,38 @@ func (s *Supervisor) lookAtParent(sn claude.Session) termProc {
 	return t
 }
 
-// noteCrash remembers that the session id, not running any more, crashed or
-// was killed in its terminal: its process has ended and left its session
-// file. It is asked on every look from the first that misses the session,
-// before anything else is run, since Claude Code clears such files away
-// when it starts or lists its sessions. A process that is still ending may
-// yet remove them, so it is not judged.
-func (s *Supervisor) noteCrash(id string) {
+// noteCrash remembers that the session id, not in snap any more, may have
+// crashed or been killed in its terminal: its process has ended and left
+// its session file, or another session started just then, which clears such
+// files away. It is asked on every look from the first that misses the
+// session, before anything else is run, since the CLI listing its sessions
+// clears them too. A process that is still ending may yet remove its file,
+// so it is not judged.
+func (s *Supervisor) noteCrash(id string, snap observe.Snapshot) {
 	t, ok := s.terms[id]
-	if !ok || t.crashed || s.deps.SessionFileLeft == nil || s.deps.Procs.Alive(t.pid, t.procStart) {
+	if !ok || t.crashed || s.deps.SessionFileLeft == nil {
 		return
 	}
-	if s.deps.SessionFileLeft(t.pid) {
+	if !s.deps.Procs.Alive(t.pid, t.procStart) && s.deps.SessionFileLeft(t.pid) {
 		t.crashed = true
-		s.terms[id] = t
 	}
+	// A quit removes the file itself, which brings a look at once, so a
+	// session the person starts next starts after it.
+	if t.goneAt.IsZero() {
+		t.goneAt = s.deps.Now()
+	}
+	justThen := func(at time.Time) bool { return at.After(t.seenAt) && !at.After(t.goneAt) }
+	for _, sn := range snap.Sessions {
+		if sn.PID == t.pid {
+			continue
+		}
+		// A background session's process starts ahead of the session.
+		ms, ok := s.deps.Procs.CreateTime(sn.PID)
+		if justThen(sn.StartedAt) || (ok && justThen(time.UnixMilli(ms))) {
+			t.crashed = true
+		}
+	}
+	s.terms[id] = t
 }
 
 // quitInTerminal reports whether the session id, last seen in a terminal,
