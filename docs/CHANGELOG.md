@@ -2,7 +2,7 @@
 
 Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 published as MAJOR.MINOR.PATCH-<pre> under a heading of the same name. Patch for fixes with no visible change, minor for new or visibly changed behaviour, major when the state file or a flow changes so that old state is no longer valid. Bump when a build is handed out or put into use, not on every edit. Changes merged since the last release are listed under Unreleased until the next one.
 
-## Unreleased
+## 0.17.0 (2026-12-21)
 
 - Changed: a babysat session that you delete in Claude Desktop, while Desktop still runs it, is no longer brought back in the background, as already with one you archive there. Its babysitting ends and Activity says why. Only on macOS, where the place of Desktop's records is known (part of #122).
 - Changed: Back to Desktop and Back to VS Code keep the session babysat. It waits on the Babysat list as handed back, is not brought back and does not keep the computer awake meanwhile, and is babysat as usual once it runs in its app again. Before, handing a session back ended its babysitting. `ccbabysitter back S --yes` does the same from the command line. `ccbabysitter stop` still ends the babysitting too. In `--json`, `state` can be `handedback` (#124).
