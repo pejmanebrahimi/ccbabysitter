@@ -78,7 +78,7 @@
         <li><a href="#extra-copies">More than one background copy</a></li>
         <li><a href="#adopted">Babysat on its own on a server</a></li>
         <li><a href="#nothing-to-bring-back">Nothing to bring back</a></li>
-        <li><a href="#archived-in-desktop">Archived in Claude Desktop</a></li>
+        <li><a href="#archived-in-desktop">Archived or deleted in Claude Desktop</a></li>
         <li><a href="#quit-in-terminal">Quit in its terminal</a></li>
         <li><a href="#not-logged-in">Claude Code is not logged in</a></li>
         <li><a href="#no-cli">The Claude Code CLI cannot be used</a></li>
@@ -248,13 +248,16 @@
     <p>The third, fourth and fifth lines are about a session shown as stuck for this reason, which ended before anything was said. Once a conversation is there for it, or it runs again, it is babysat again on its own.</p>
     <p>The last two lines mean the <code>claude</code> CLI refused to start the session again because its saved conversation is gone from disk. The CLI says this happens when a session ended while its background service was off and old transcripts were cleaned up. Trying again cannot help, so its babysitting ends at the first refusal.</p>
 
-    <h2 id="archived-in-desktop">Archived in Claude Desktop</h2>
+    <h2 id="archived-in-desktop">Archived or deleted in Claude Desktop</h2>
     <ul class="msgs">
       <li><code>archived in Claude Desktop</code></li>
       <li><code>was archived in Claude Desktop, so it is no longer babysat</code></li>
+      <li><code>deleted in Claude Desktop</code></li>
+      <li><code>was deleted in Claude Desktop, so it is no longer babysat</code></li>
     </ul>
     <p>Archiving a session in Claude Desktop ends it. When a babysat session in Claude Desktop ends, CC Babysitter reads Desktop's record of it. When that record says the session is archived, its babysitting ends, nothing is started in the background, and Activity says so. To babysit it after all, make sure Claude Desktop no longer lists it as archived, and open it there so it runs. Then press <strong>Babysit</strong>.</p>
-    <p>CC Babysitter only reads that record, and only on macOS. When the record cannot be read, the session is brought back as usual.</p>
+    <p>Deleting a session there ends it too, and Desktop leaves a note that it was deleted. CC Babysitter reads that note and ends the babysitting the same way. A deleted session cannot be opened from Desktop again.</p>
+    <p>CC Babysitter only reads what Desktop keeps, and only on macOS. When it cannot be read, a session whose conversation is still saved is brought back as usual.</p>
 
     <h2 id="quit-in-terminal">Quit in its terminal</h2>
     <ul class="msgs">

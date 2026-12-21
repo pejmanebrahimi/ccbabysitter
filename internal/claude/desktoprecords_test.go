@@ -75,3 +75,37 @@ func TestDesktopArchivedUnknownWhenARecordNamingItCannotBeParsed(t *testing.T) {
 		t.Errorf("with a broken record beside it = %v, %v; want false, false", archived, known)
 	}
 }
+
+func TestDesktopDeleted(t *testing.T) {
+	dir := t.TempDir()
+	writeRecord(t, dir, "deleted_aaaa-1", "1793820991759")
+	writeRecord(t, dir, "local_b.json", `{"cliSessionId":"bbbb-2","isArchived":false}`)
+	writeRecord(t, dir, "deleted_bbbb-2", "1793820991759")
+	writeRecord(t, dir, "local_c.json", `{"cliSessionId":"cccc-3"}`)
+	for _, tc := range []struct {
+		id   string
+		want bool
+	}{
+		{"aaaa-1", true},
+		{"AAAA-1", true},
+		{"bbbb-2", false}, // a record beside the marker: it is there again
+		{"cccc-3", false},
+		{"dddd-4", false}, // neither a record nor a marker says nothing
+		{"*", false},      // never a pattern
+		{"", false},
+	} {
+		if got := DesktopDeleted(dir, tc.id); got != tc.want {
+			t.Errorf("DesktopDeleted(%q) = %v, want %v", tc.id, got, tc.want)
+		}
+	}
+	if DesktopDeleted("", "aaaa-1") || DesktopDeleted(filepath.Join(dir, "missing"), "aaaa-1") {
+		t.Error("without a folder nothing is known to be deleted")
+	}
+
+	// A record that names the id and cannot be parsed might be the one that
+	// counts, so the marker is not trusted beside it.
+	writeRecord(t, dir, "local_e.json", `{"cliSessionId":"aaaa-1"`)
+	if DesktopDeleted(dir, "aaaa-1") {
+		t.Error("with a broken record naming the id the marker must not count")
+	}
+}

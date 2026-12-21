@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 published as MAJOR.MINOR.PATCH-<pre> under a heading of the same name. Patch for fixes with no visible change, minor for new or visibly changed behaviour, major when the state file or a flow changes so that old state is no longer valid. Bump when a build is handed out or put into use, not on every edit. Changes merged since the last release are listed under Unreleased until the next one.
 
+## Unreleased
+
+- Changed: a babysat session that you delete in Claude Desktop, while Desktop still runs it, is no longer brought back in the background, as already with one you archive there. Its babysitting ends and Activity says why. Only on macOS, where the place of Desktop's records is known (part of #122).
+
 ## 0.16.0 (2026-12-20)
 
 - Changed: the page no longer keeps its key in a cookie. Browsers send a cookie for `127.0.0.1` to every port on it, so on a computer shared with other accounts, another account's local server could receive it. The page now keeps the key in the browser's storage for its own address and port, sends it with each request, and reads live updates with a request that carries it. The first visit after upgrading deletes the cookie an earlier version set. A page opened before the upgrade asks for its key: open the address `ccbabysitter status` prints, and the page keeps working after restarts. A page that `ccbabysitter` opens works until the next restart, as before (#7).

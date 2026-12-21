@@ -206,6 +206,11 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 	// than waiting on a Try again that could never work.
 	switch s.deps.transcriptSaved(w.Cwd, w.SessionID) {
 	case savedNone:
+		// Deleting a session in Claude Desktop takes its conversation
+		// along, so that is the reason to give.
+		if s.deletedInDesktop(w) {
+			return s.endDeleted(w.SessionID, label), false
+		}
 		return s.endEmpty(w.SessionID, label), false
 	case savedUnknown:
 		// The look could not be finished, which is not the same as there
@@ -253,8 +258,8 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 			return s.endQuit(w.SessionID, label), false
 		}
 	}
-	// Archiving a session in Claude Desktop ends its process, which looks
-	// like a crash from here. The person meant it to go, so its
+	// Archiving or deleting a session in Claude Desktop ends its process,
+	// which looks like a crash from here. The person meant it to go, so its
 	// babysitting ends. Only a session still carried by Desktop is judged
 	// this way: once a copy runs in the background, Desktop shows the
 	// session as crashed, and archiving that row says nothing about the
@@ -262,9 +267,12 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 	// just before a resume, since reading Desktop's records costs more than
 	// every check above, and a copy Claude's list still shows running is
 	// adopted above rather than let go.
-	if w.OriginHost == claude.HostDesktop && w.PromiseState == "inplace" {
+	if s.inDesktop(w) {
 		if archived, known := claude.DesktopArchived(s.deps.DesktopSessionsDir, w.SessionID); known && archived {
 			return s.endArchived(w.SessionID, label), false
+		}
+		if s.deletedInDesktop(w) {
+			return s.endDeleted(w.SessionID, label), false
 		}
 	}
 	s.deps.Log.Debug(label, "resuming: "+agentsSeen(list, w.SessionID, w.ShortID))
@@ -1002,6 +1010,37 @@ func (s *Supervisor) endArchived(id, label string) bool {
 	delete(s.absent, id)
 	delete(s.backoffUntil, id)
 	s.logAuto(label, ArchivedReason, label+" was archived in Claude Desktop, so it is no longer babysat.")
+	return true
+}
+
+// DeletedReason is the reason given in the activity log when the
+// babysitting of a session ends because it was deleted in Claude Desktop.
+const DeletedReason = "deleted in Claude Desktop"
+
+// inDesktop reports whether w was babysat in Claude Desktop and was still
+// there when it went away: one carried on in another app since, or by a
+// background copy, is not Desktop's to end.
+func (s *Supervisor) inDesktop(w state.Watch) bool {
+	return w.OriginHost == claude.HostDesktop && w.PromiseState == "inplace" && s.hostOf(w) == claude.HostDesktop
+}
+
+// deletedInDesktop reports whether w is a session still carried by Claude
+// Desktop that was deleted there.
+func (s *Supervisor) deletedInDesktop(w state.Watch) bool {
+	return s.inDesktop(w) && claude.DesktopDeleted(s.deps.DesktopSessionsDir, w.SessionID)
+}
+
+// endDeleted ends the babysitting of id, which was deleted in Claude
+// Desktop and so was meant to go, and says so in Activity. It reports
+// whether there was a watch to end.
+func (s *Supervisor) endDeleted(id, label string) bool {
+	if s.find(id) == nil {
+		return false
+	}
+	s.removeWatch(id)
+	delete(s.absent, id)
+	delete(s.backoffUntil, id)
+	s.logAuto(label, DeletedReason, label+" was deleted in Claude Desktop, so it is no longer babysat.")
 	return true
 }
 

@@ -2113,3 +2113,74 @@ func TestASessionArchivedInClaudeDesktopIsLetGo(t *testing.T) {
 		t.Fatalf("letting it go is an automatic action and is explained once: %+v", f.d.Log.Recent(50, ""))
 	}
 }
+
+// Deleting a session in Claude Desktop leaves a marker naming it where its
+// record was. A babysat session deleted there is let go with that reason,
+// whether or not its conversation is still on disk. A session from another
+// app, and one a copy of ours already carries, are not judged by it.
+func TestASessionDeletedInClaudeDesktopIsLetGo(t *testing.T) {
+	saved := "78888888-0000-4000-8000-000000000001"
+	unsaved := "78888888-0000-4000-8000-000000000002"
+	terminal := "78888888-0000-4000-8000-000000000003"
+	carried := "78888888-0000-4000-8000-000000000004"
+	// Babysat in Desktop, then carried on in a terminal: the row deleted in
+	// Desktop says nothing about it.
+	moved := "78888888-0000-4000-8000-000000000005"
+	f := newFixture(t, func([]string) (string, error) { return "[]", nil })
+	f.d.DesktopSessionsDir = t.TempDir()
+	records := filepath.Join(f.d.DesktopSessionsDir, "acct", "org")
+	if err := os.MkdirAll(records, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{saved, unsaved, terminal, carried, moved} {
+		if err := os.WriteFile(filepath.Join(records, "deleted_"+id), []byte("1793820991759"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{saved, terminal, carried, moved} {
+		f.writeTranscript(t, "/home/dev/ws", id)
+	}
+	f.d.Obs.RefreshNow()
+	s, _, cancel := newSup(t, f)
+	defer cancel()
+	s.ask(func(context.Context) Result { s.lastHost[moved] = claude.HostTerminal; return Result{OK: true} })
+	for _, w := range []state.Watch{
+		{SessionID: saved, ShortID: "78888881", Name: "gone-plan", OriginHost: claude.HostDesktop, PromiseState: "inplace"},
+		{SessionID: unsaved, ShortID: "78888882", Name: "gone-talk", OriginHost: claude.HostDesktop, PromiseState: "inplace"},
+		{SessionID: terminal, ShortID: "78888883", OriginHost: claude.HostTerminal, PromiseState: "inplace"},
+		{SessionID: carried, ShortID: "78888884", OriginHost: claude.HostDesktop, PromiseState: "fallback", HasSavedOptions: true},
+		{SessionID: moved, ShortID: "78888885", OriginHost: claude.HostDesktop, PromiseState: "inplace"},
+	} {
+		w.Cwd = "/home/dev/ws"
+		s.addWatchForTest(w)
+	}
+	resumed := func(id string) bool { return strings.Contains(strings.Join(f.r.CallList(), "\n"), "--resume "+id) }
+	watched := func(id string) bool {
+		for _, w := range s.View().Watches {
+			if w.SessionID == id {
+				return true
+			}
+		}
+		return false
+	}
+	if !waitFor(t, f, func() bool {
+		return resumed(terminal) && resumed(carried) && resumed(moved) && !watched(saved) && !watched(unsaved)
+	}) {
+		t.Fatalf("calls %v, watches %+v", f.r.CallList(), s.View().Watches)
+	}
+	if resumed(saved) || resumed(unsaved) {
+		t.Fatalf("a deleted session must not be resumed: %v", f.r.CallList())
+	}
+	for _, name := range []string{"gone-plan", "gone-talk"} {
+		found := 0
+		for _, e := range f.d.Log.Recent(50, "") {
+			if e.Automatic && e.Session == name && e.Reason == DeletedReason &&
+				e.Message == name+" was deleted in Claude Desktop, so it is no longer babysat." {
+				found++
+			}
+		}
+		if found != 1 {
+			t.Errorf("letting %s go is explained once, got %d: %+v", name, found, f.d.Log.Recent(50, ""))
+		}
+	}
+}

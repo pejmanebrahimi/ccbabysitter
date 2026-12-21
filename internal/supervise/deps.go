@@ -30,7 +30,7 @@ type Deps struct {
 
 	// DesktopSessionsDir is Claude Desktop's folder of session records,
 	// read to tell whether a session that came from Desktop was archived
-	// there. Empty skips that check, as on systems where the folder is not
+	// or deleted there. Empty skips that check, as on systems where the folder is not
 	// known.
 	DesktopSessionsDir string
 
