@@ -138,7 +138,7 @@ type controlArgs struct {
 var controlCommands = map[string]bool{
 	"status": true, "list": true, "show": true, "babysit": true, "unbabysit": true,
 	"retry": true, "stop": true, "activity": true, "settings": true, "quit": true,
-	"open": true, "start": true, "trust": true,
+	"open": true, "start": true, "trust": true, "back": true,
 }
 
 func isControlCommand(name string) bool { return controlCommands[name] }
@@ -194,7 +194,7 @@ func parseControlArgs(name string, args []string) (controlArgs, error) {
 	switch name {
 	case "babysit":
 		fs.BoolVar(&a.startAtLogin, "start-at-login", false, "")
-	case "stop":
+	case "stop", "back":
 		fs.BoolVar(&a.yes, "yes", false, "")
 	case "start":
 		fs.BoolVar(&a.trust, "trust", false, "")
@@ -218,7 +218,7 @@ func parseControlArgs(name string, args []string) (controlArgs, error) {
 		if len(pos) != 0 {
 			return controlArgs{}, fmt.Errorf("%s takes no words, but got %s", name, pos[0])
 		}
-	case "show", "babysit", "unbabysit", "retry", "stop":
+	case "show", "babysit", "unbabysit", "retry", "stop", "back":
 		if len(pos) != 1 {
 			return controlArgs{}, fmt.Errorf("%s needs one session", name)
 		}
@@ -434,6 +434,8 @@ func runControl(name string, args []string, env controlEnv) int {
 			return env.fail(a.json, exitRefused, "failed", label+" is not running. Start it again with `"+firstOf(s.AttachCmd, s.ResumeCmd)+"`, then babysit it.")
 		case "stop":
 			return env.fail(a.json, exitRefused, "failed", label+" is not running, so there is nothing to stop.")
+		case "back":
+			return env.fail(a.json, exitRefused, "failed", label+" is not running, so there is nothing to hand back.")
 		}
 	}
 
@@ -452,6 +454,13 @@ func runControl(name string, args []string, env controlEnv) int {
 				firstOf(s.Name, s.ShortID), s.ShortID))
 		}
 		res, err = c.Stop(ctx, s.ID)
+	case "back":
+		if !a.yes {
+			return env.fail(a.json, exitUsage, "usage", fmt.Sprintf(
+				"This stops the background copy of %s (%s) and hands the session back to its app. A response in progress is lost. Run it again with --yes to confirm.",
+				firstOf(s.Name, s.ShortID), s.ShortID))
+		}
+		res, err = c.Back(ctx, s.ID)
 	}
 	if err != nil {
 		return env.failErr(a.json, false, "", err)
@@ -653,6 +662,8 @@ func babysatWords(s client.Session) string {
 		return "not responding"
 	case s.State == string(supervise.StateInBackground):
 		return "in background"
+	case s.State == string(supervise.StateHandedBack):
+		return "handed back"
 	case s.State == "":
 		return "yes"
 	}

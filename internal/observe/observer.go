@@ -291,6 +291,10 @@ func (o *Observer) Agents(ctx context.Context) ([]claude.AgentEntry, bool) {
 	out, runErr := o.runner.Run(cctx, "", hosts.AgentsArgs()...)
 	list, err := claude.ParseAgents(out)
 	if err != nil {
+		// A call its caller cut short says nothing about the CLI.
+		if ctx.Err() != nil {
+			return nil, false
+		}
 		// A CLI that is not installed is said once, not every minute: it
 		// stays missing until someone installs it.
 		if errors.Is(runErr, exec.ErrNotFound) {

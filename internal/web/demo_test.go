@@ -496,3 +496,30 @@ func TestDemoRetryRefusesASessionThatIsNotStuck(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+// Back in the demo keeps the session babysat and waiting, as the real
+// engine does, and Unbabysit then lets it go.
+func TestDemoHandsBackAndStaysBabysat(t *testing.T) {
+	d, _ := newTestDemo(t)
+	if res := d.Back(demoCarriedID, supervise.ViaPage); !res.OK || !strings.Contains(res.Message, "stays babysat") {
+		t.Fatalf("%+v", res)
+	}
+	found := false
+	for _, w := range d.View().Watches {
+		if w.SessionID == demoCarriedID {
+			found = true
+			if w.State != supervise.StateHandedBack || w.HandedBackTo != claude.HostDesktop || !w.CanUnbabysit || w.CanStop {
+				t.Fatalf("%+v", w)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("it stays on the babysat list")
+	}
+	if res := d.Back(demoCarriedID, supervise.ViaPage); res.OK || res.Message != supervise.BackRefused {
+		t.Fatalf("%+v", res)
+	}
+	if res := d.Unbabysit(demoCarriedID, supervise.ViaPage); !res.OK {
+		t.Fatalf("%+v", res)
+	}
+}

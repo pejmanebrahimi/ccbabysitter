@@ -5,6 +5,8 @@ Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 publish
 ## Unreleased
 
 - Changed: a babysat session that you delete in Claude Desktop, while Desktop still runs it, is no longer brought back in the background, as already with one you archive there. Its babysitting ends and Activity says why. Only on macOS, where the place of Desktop's records is known (part of #122).
+- Changed: Back to Desktop and Back to VS Code keep the session babysat. It waits on the Babysat list as handed back, is not brought back and does not keep the computer awake meanwhile, and is babysat as usual once it runs in its app again. Before, handing a session back ended its babysitting. `ccbabysitter back S --yes` does the same from the command line. `ccbabysitter stop` still ends the babysitting too. In `--json`, `state` can be `handedback` (#124).
+- Added: Back to Terminal, in the menu of a card in the background whose session came from a terminal, on a computer with a display. It ends the background copy and opens a terminal with the session in its folder, still babysat. End background copy stays, for ending the babysitting as well (#124).
 
 ## 0.16.0 (2026-12-20)
 

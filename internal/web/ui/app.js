@@ -178,30 +178,26 @@
     terminal: "the terminal", desktop: "the desktop app", vscode: "VS Code"
   };
   /* What closed, on an In background card, and the ways that end its
-     background copy: back to Desktop or VS Code, or, for a session from a
-     terminal, ending the copy to resume the session in a terminal of its
-     own, with the words of the dialog that asks first. */
+     background copy, with the words of the dialog that asks first: back to
+     Desktop, VS Code or a terminal that opens, which keep the session
+     babysat, or, for a session from a terminal, ending the copy and the
+     babysitting to resume the session by hand. */
   var ORIGIN_PHRASE = { desktop: "The desktop app", vscode: "VS Code", terminal: "The terminal" };
   var BACK = {
-    desktop: {
-      label: "Back to Desktop", go: "Back to Desktop",
-      done: function (name) { return name + " is back with Desktop. Open it from the sidebar, and press Try again if it shows as crashed."; }
-    },
-    vscode: {
-      label: "Back to VS Code", go: "Back to VS Code",
-      done: function (name) { return name + " is back with VS Code. Open it from past conversations."; }
-    },
+    desktop: { label: "Back to Desktop", stays: true },
+    vscode: { label: "Back to VS Code", stays: true },
+    open: { label: "Back to Terminal", stays: true },
     terminal: {
-      label: "End background copy", go: "End background copy",
-      done: function () { return "Background copy ended. Paste the command in any terminal to carry on."; }
+      label: "End background copy",
+      done: "Background copy ended. Paste the command in any terminal to carry on."
     }
   };
-  /* Where a Not running conversation was handed back to from the
-     background, in the last day. */
+  /* Where a session was handed back to from the background: a Not
+     running conversation in the last day, or a babysat one that waits. */
   var HANDED_BACK = { desktop: "Handed back to Desktop", vscode: "Handed back to VS Code", terminal: "Handed back to a terminal" };
   /* Only an address of the one shape the engine builds is ever a link. */
   var REMOTE_URL = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9_-]+$/;
-  var POSE = { watching: "calm", background: "alert", starting: "alert", stuck: "worried" };
+  var POSE = { watching: "calm", background: "alert", starting: "alert", stuck: "worried", handedback: "calm" };
   var STATUS_WORDS = { busy: "busy", idle: "idle" };
 
   function phrase(host) { return HOST_PHRASE[host] || "an app"; }
@@ -231,7 +227,14 @@
 
   /* backOf is the kind of app an In background card treats its session as
      coming from: Desktop, VS Code, or a terminal for anything else. */
-  function backOf(host) { return BACK[host] ? host : "terminal"; }
+  function backOf(host) { return host === "desktop" || host === "vscode" ? host : "terminal"; }
+
+  /* backLabel names a way back: the one to a terminal by what opens here,
+     which the engine names in the button that opens it. */
+  function backLabel(kind) {
+    var opens = (state.view || {}).terminalLabel || "";
+    return kind === "open" && opens.indexOf("Open in ") === 0 ? "Back to " + opens.slice(8) : BACK[kind].label;
+  }
 
   /* chip shows an app on an In background card's trail as its pixel icon
      and its name. It rebuilds only when the app changes. */
@@ -857,6 +860,9 @@
       if (state.view && state.view.graceUntil) { return ["Waiting for apps to restore their sessions first"]; }
       return ["Starting in the background"];
     }
+    if (w.state === "handedback") {
+      return [(HANDED_BACK[w.handedBackTo] || "Handed back to its app"), "Babysat again once it runs there. Until then it is not brought back."];
+    }
     if (w.state === "stuck") { return ["Stuck: " + (w.pauseReason || "three starts failed in five minutes")]; }
     /* A session frozen in an app is left there, and the card says so. */
     if (w.notResponding) { return ["Not responding in " + phrase(w.host || w.originHost) + ": busy waiting on the model for 20 minutes"]; }
@@ -864,7 +870,7 @@
   }
 
   function fillWatch(node, w, fresh) {
-    ["watching", "background", "starting", "stuck"].forEach(function (s) {
+    ["watching", "background", "starting", "stuck", "handedback"].forEach(function (s) {
       node.classList.toggle("s-" + s, w.state === s);
     });
     /* An In background card tells what happened while the person was
@@ -907,8 +913,8 @@
     show(f(node, "warning"), !!w.fallbackWarning);
     setText(f(node, "warning"), w.fallbackWarning || "");
     show(el(node, "warnhelp"), !!w.fallbackWarning);
-    /* A Stuck or Not responding line links to its entry. */
-    var stateHelp = w.state === "stuck" ? (allowRescue(w) ? "wont-come-back" : "stuck") : w.notResponding && !rescued ? "not-responding" : "";
+    /* A Stuck, Handed back or Not responding line links to its entry. */
+    var stateHelp = w.state === "stuck" ? (allowRescue(w) ? "wont-come-back" : "stuck") : w.state === "handedback" ? "handed-back" : w.notResponding && !rescued ? "not-responding" : "";
     /* The warning below links there already. */
     if (stateHelp === "wont-come-back" && w.fallbackWarning) { stateHelp = ""; }
     if (stateHelp) { el(node, "statehelp").hash = stateHelp; }
@@ -929,6 +935,10 @@
     setText(f(node, "attach"), w.attachCmd || "");
     show(el(node, "sshbox"), !!w.sshAttachCmd);
     setText(f(node, "sshattach"), w.sshAttachCmd || "");
+
+    /* One that went back to a terminal can be carried on in any other. */
+    show(el(node, "resumebox"), w.state === "handedback" && w.handedBackTo === "terminal" && !!w.resumeCmd);
+    setText(f(node, "resumecmd"), w.resumeCmd || "");
 
     fillStats(node, w.stats, w.tree);
     fillWaysOn(node, w, rescued);
@@ -979,8 +989,9 @@
      VS Code leads back to that app. One from a terminal, or any other app,
      leads with attaching to the copy where it runs, which loses nothing:
      in the terminal CC Babysitter can open, or else as a command to copy.
-     Ending the copy is then in the menu, and is the main way when neither
-     attach can work. */
+     Going back to a terminal, where one can be opened, and ending the copy
+     are then in the menu, and ending it is the main way when neither attach
+     can work. */
   function waysOn(kind, can) {
     var main = "back";
     if (kind === "terminal" && can.terminal) {
@@ -993,6 +1004,7 @@
       remote: !!can.remote,
       terminal: !!can.terminal && main !== "open-terminal",
       copy: !!can.copy && main !== "copy-attach",
+      backterminal: kind === "terminal" && !!can.open,
       endcopy: kind === "terminal" && main !== "back"
     };
   }
@@ -1016,7 +1028,7 @@
        nothing can be opened. */
     var terminal = !!w.attachCmd && rescued && !env.headless && !!view.terminalLabel;
     var copy = rescued && !!w.attachCmd;
-    var ways = waysOn(kind, { remote: !!url, terminal: terminal, copy: copy });
+    var ways = waysOn(kind, { remote: !!url, terminal: terminal, copy: copy, open: terminal });
     var main = el(node, "main");
     main.dataset.act = ways.main;
     setText(main, ways.main === "open-terminal" ? view.terminalLabel : ways.main === "copy-attach" ? "Copy attach command" : BACK[kind].label);
@@ -1026,10 +1038,12 @@
     setText(f(node, "terminal"), view.terminalLabel || "");
     show(el(node, "copyattach"), ways.copy);
     setText(f(node, "attachcmd"), w.attachCmd || "");
+    show(el(node, "backterminal"), ways.backterminal);
+    setText(f(node, "backterminal"), backLabel("open"));
     show(el(node, "endcopy"), ways.endcopy);
     if (rescued) { show(el(node, "attachbox"), ways.main === "copy-attach"); }
 
-    var more = ways.remote || ways.terminal || ways.copy || ways.endcopy;
+    var more = ways.remote || ways.terminal || ways.copy || ways.backterminal || ways.endcopy;
     var arrow = node.querySelector('[data-act="ways"]');
     var menu = el(node, "ways");
     menu.id = "ways-" + w.sessionId;
@@ -1459,13 +1473,21 @@
     send("POST", "/api/quit", {});
   }
 
-  function openBack(id) {
+  function openBack(id, open) {
     state.dialog.id = id;
+    state.dialog.open = !!open;
     if (fillBackDialog()) { openDialog($("#dlg-back")); }
   }
 
-  /* The back dialog comes in one of three versions, for the app the
-     session came from, and closes itself once the card it was opened from
+  /* backKind is the way back the dialog asks about: the app the session
+     came from, or a terminal that opens, when that was chosen. */
+  function backKind(w) {
+    var kind = backOf(w.originHost);
+    return kind === "terminal" && state.dialog.open ? "open" : kind;
+  }
+
+  /* The back dialog comes in one of four versions, one for each way back,
+     and closes itself once the card it was opened from
      is no longer In background. */
   function fillBackDialog() {
     var dialog = $("#dlg-back");
@@ -1474,25 +1496,27 @@
       if (dialog.open) { closeDialog(dialog); }
       return false;
     }
-    var kind = backOf(w.originHost);
-    setText(f(dialog, "title"), BACK[kind].label);
-    ["desktop", "vscode", "terminal"].forEach(function (k) { show(el(dialog, "back-" + k), k === kind); });
+    var kind = backKind(w);
+    setText(f(dialog, "title"), backLabel(kind));
+    show(el(dialog, "back-stays"), !!BACK[kind].stays);
+    ["desktop", "vscode", "open", "terminal"].forEach(function (k) { show(el(dialog, "back-" + k), k === kind); });
     $$('[data-f="name"]', dialog).forEach(function (node) { setText(node, w.name || w.shortId); });
     setText(f(dialog, "resume"), w.resumeCmd || "");
-    setText($('[data-act="go"]', dialog), BACK[kind].go);
+    setText($('[data-act="go"]', dialog), backLabel(kind));
     return true;
   }
 
-  /* doBack ends the background copy the way Stop does, and says what to
-     do next in the words of the app the session goes back to. */
+  /* doBack hands the session back, which the engine answers with what to do
+     next, or ends its background copy and babysitting the way Stop does. */
   function doBack() {
     var id = state.dialog.id;
     var w = watchById(id);
     closeDialog($("#dlg-back"));
     if (!w) { return; }
-    var done = BACK[backOf(w.originHost)].done(w.name || w.shortId);
-    run(id, "back", function () {
-      return send("POST", "/api/sessions/" + id + "/stop", {}, done);
+    var kind = backKind(w);
+    run(id, kind === "open" ? "back-terminal" : "back", function () {
+      return BACK[kind].stays ? send("POST", "/api/sessions/" + id + "/back", {}) :
+        send("POST", "/api/sessions/" + id + "/stop", {}, BACK[kind].done);
     });
   }
 
@@ -2069,6 +2093,7 @@
       }
       if (act === "stop") { openStop(id); }
       if (act === "back") { openBack(id); }
+      if (act === "back-terminal") { openBack(id, true); }
       if (act === "open-terminal") {
         /* The button is put to sleep while the terminal opens, so focus
            waits on the arrow beside it, as after a choice in the menu. */
@@ -2078,6 +2103,7 @@
       }
       if (act === "copy-attach") { copyText(w.attachCmd || ""); }
       if (act === "copy-ssh") { copyText(w.sshAttachCmd || ""); }
+      if (act === "copy-resume") { copyText(w.resumeCmd || ""); }
     });
     $("#watches").addEventListener("keydown", onWaysKey);
     $("#watches").addEventListener("focusout", onWaysFocusOut);

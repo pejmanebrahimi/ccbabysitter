@@ -40,6 +40,7 @@ func (e *engine) Unbabysit(id string, v supervise.Via) supervise.Result {
 	return e.act("unbabysit", id, v)
 }
 func (e *engine) Stop(id string, v supervise.Via) supervise.Result { return e.act("stop", id, v) }
+func (e *engine) Back(id string, v supervise.Via) supervise.Result { return e.act("back", id, v) }
 func (e *engine) ResumeWatch(id string, v supervise.Via) supervise.Result {
 	return e.act("resume", id, v)
 }

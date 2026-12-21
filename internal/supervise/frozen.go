@@ -65,7 +65,7 @@ func (s *Supervisor) checkFrozen(ctx context.Context, snap observe.Snapshot) boo
 		live := snap.All(id)
 		sn, ok := primarySession(*w, live)
 		tree, sampled := s.trees[sn.PID]
-		if !ok || !sampled || w.Paused {
+		if !ok || !sampled || w.Paused || w.HandedBackTo != "" {
 			s.forgetLiveness(id)
 			continue
 		}

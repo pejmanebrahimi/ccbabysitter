@@ -26,6 +26,10 @@ const (
 	// again until the person asks, except that a session stuck on the trust
 	// comes back by itself once its folder is trusted or it runs again.
 	StateStuck WatchState = "stuck"
+	// StateHandedBack means the session's background copy was stopped to
+	// hand it back to its app, and it waits to run there. It is not brought
+	// back meanwhile, and does not keep the computer awake.
+	StateHandedBack WatchState = "handedback"
 )
 
 // StateOf reads a watch's state off the sessions live for it right now.
@@ -36,6 +40,9 @@ const (
 func StateOf(w state.Watch, live []claude.Session) WatchState {
 	if w.Paused {
 		return StateStuck
+	}
+	if w.HandedBackTo != "" {
+		return StateHandedBack
 	}
 	if len(live) == 0 {
 		return StateStarting

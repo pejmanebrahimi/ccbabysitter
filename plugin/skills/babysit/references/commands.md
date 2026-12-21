@@ -23,6 +23,7 @@ Control the running copy, for people and AI agents alike:
   ccbabysitter babysit S       keep S alive: if its app dies, it comes back in the background
   ccbabysitter unbabysit S     stop babysitting S, which keeps running where it is
   ccbabysitter retry S         try again on a babysat session that is stuck
+  ccbabysitter back S --yes    hand S back from the background to its app, still babysat
   ccbabysitter stop S --yes    stop the background copy of S and keep the conversation
   ccbabysitter start PATH      on a machine with no display, start a babysat session in PATH
   ccbabysitter trust PATH      let Claude Code run on its own in PATH, so stuck sessions come back
@@ -136,7 +137,8 @@ Text: a header, then one line per session, columns separated by two spaces:
   NAME     the session's name, or - when it has none
   APP      where it runs: terminal, background, desktop, vscode or other, - when nowhere
   RC       Remote Control, on or off
-  BABYSAT  no, or watching, in background, starting, stuck or not responding
+  BABYSAT  no, or watching, in background, handed back, starting, stuck or
+           not responding
   TOKENS   everything used so far, as 12k or 4.5M
   UPTIME   as 45s, 12m, 3h 5m or 2d 4h, - when it is not running
   FOLDER   the folder it works in
@@ -151,8 +153,9 @@ A scheduled task's run is in the same array, with scheduledTask true, and so is 
 conversation that is not running, with notRunning true. A run that is not running
 has both.
 Each session has the fields shown by ccbabysitter help show, and the same names.
-In JSON, state is watching, background, starting or stuck, and is left out when the
-session is not babysat. The text says in background for background.
+In JSON, state is watching, background, handedback, starting or stuck, and is left out
+when the session is not babysat. The text says in background for background, and
+handed back for handedback.
 
 Exit codes: 0 done, 1 refused, 2 wrong usage, 3 CC Babysitter is not running,
 4 no such session or more than one.
@@ -176,9 +179,11 @@ ccbabysitter show S
 
 Shows one session in full, one Label: value line each. Lines for things that
 are not set are left out, except App, Running, Remote Control, Babysat and Tokens.
-A conversation that is not running has no Tokens line, and Handed back to names the
-app it went back to in the last day, desktop, vscode or terminal. babysit and stop
-refuse it with exit code 1, and babysit says how to start it again.
+A conversation that is not running has no Tokens line. Handed back to names the app a
+session went back to, desktop, vscode or terminal: for a babysat one until it runs
+again, and for one that is not running for a day. babysit, stop and back refuse a
+conversation that is not running with exit code 1, and babysit says how to start it
+again.
 
 S is a session id, a short id, a name, or self. A full id always wins. A
 session that runs or is babysat wins over a conversation that is not running. A word
@@ -199,11 +204,11 @@ Flags:
                      your own running copy
 
 Text lines, in this order: Id, Short id, Name, Also called, Folder, App, Also running
-in, Running, Scheduled task, Remote Control, Status, Babysat, State, Not responding,
-Tokens, Model, Last activity, Uptime, Open with Remote Control, Attach, Attach over
+in, Running, Handed back to, Scheduled task, Remote Control, Status, Babysat, State,
+Not responding, Tokens, Model, Last activity, Uptime, Open with Remote Control, Attach, Attach over
 ssh, Resume, To switch Remote Control on, Warning. Tokens is like: in 1.2k, out 3.4k,
 cache 50k. App is none when it runs nowhere. State is watching, in background,
-starting or stuck. Not responding is there for a babysat session in a terminal or an
+handed back, starting or stuck. Not responding is there for a babysat session in a terminal or an
 app that has been busy waiting on the model for 20 minutes with no output and no CPU
 use, and list shows it in the BABYSAT column. Scheduled task
 is yes for a run of a Claude Desktop scheduled task, and left out otherwise.
@@ -215,8 +220,9 @@ Empty ones are "" or [], and app is "" when it runs nowhere. These are left out 
 not set: alsoCalled, pid, state, notResponding (true), notRunning (true),
 handedBackTo, model, lastActivity as RFC 3339 in UTC, remoteUrl, attachCmd,
 sshAttachCmd, resumeCmd, rcHint, warning. New fields may be added.
-In JSON, state is watching, background, starting or stuck. The text says in
-background for background, so filter on background when using --json.
+In JSON, state is watching, background, handedback, starting or stuck. The text says
+in background for background and handed back for handedback, so filter on the JSON
+words when using --json.
 
 Exit codes: 0 done, 1 refused, 2 wrong usage, 3 CC Babysitter is not running,
 4 no such session or more than one.
@@ -375,6 +381,62 @@ Example:
   ccbabysitter retry nightly
 ```
 
+## back
+
+```
+ccbabysitter back S --yes
+
+Hands S, a babysat session running in the background, back to the app it came from.
+The background copy is stopped, the conversation is kept, and S stays babysat. It is
+not brought back while it waits: open it in its app, and it is babysat there again.
+Its state is handed back until then, and it does not keep the computer awake. To stop
+waiting for it, use ccbabysitter unbabysit. These are the page's Back to Desktop, Back
+to VS Code and Back to Terminal.
+For a session from Claude Desktop, open it from the sidebar. If it shows "Claude Code
+crashed", Try again in Desktop picks it up. For one from a terminal, back opens a
+terminal on the computer CC Babysitter runs on, with the session in its folder. That
+needs a display: on a server it is refused, and nothing is stopped.
+Without --yes it changes nothing: it says what it would do and exits with 2. A
+response in progress is lost.
+
+S is a session id, a short id, a name, or self. A full id always wins. A
+session that runs or is babysat wins over a conversation that is not running. A word
+that fits two sessions, as a short id or a name, is refused, with exit code 4. self is
+always the session this command runs in. See ccbabysitter list.
+
+Flags:
+  --yes              confirm. Without it nothing is stopped
+  --json             print one JSON document on stdout instead of text
+  --url URL          talk to the copy at this page address instead of the saved one:
+                     http://127.0.0.1:PORT/?token=TOKEN as CC Babysitter prints it,
+                     which works for one command, or with the page's key as TOKEN,
+                     which works for any number; or http://127.0.0.1:PORT without a
+                     token, which is only for your own running copy: the key saved
+                     on this machine goes only to the address that copy saved. To
+                     talk to another copy, such as a demo, pass the full address it
+                     printed, with ?token=. A token given here can be seen by
+                     other accounts while the command runs, so leave --url out for
+                     your own running copy
+
+Text: the answer on stdout and exit code 0, or the reason on stderr and exit code 1.
+
+With --json: {"schema":1,"ok":true,"message":"...","session":"SHORT ID"}.
+ok is false when it was refused, with exit code 1 and the reason in message.
+
+Exit codes: 0 done, 1 refused, 2 wrong usage, 3 CC Babysitter is not running,
+4 no such session or more than one.
+On an error with --json, stdout is {"schema":1,"ok":false,"error":"...","code":"..."}
+where code is not-running, usage, not-found, ambiguous, not-in-session, no-key,
+no-answer or failed. no-key, with exit code 1, means CC Babysitter is running but the
+page's key was missing or wrong. no-answer, with exit code 1, means CC Babysitter did
+not answer in time, and the action may still finish.
+
+A control command never starts CC Babysitter. Start it with ccbabysitter.
+
+Example:
+  ccbabysitter back 3f2a9c1e --yes
+```
+
 ## stop
 
 ```
@@ -386,9 +448,10 @@ Only a session with a background copy can be stopped. canStop in show --json say
 whether S has one. Otherwise stop is refused, with exit code 1.
 While the copy runs, Claude Desktop shows "Claude Code crashed" for a session
 that came from it, because only one copy of a session runs at a time. After stop,
-Try again in Desktop picks the session up where it left off. On the page, stop is
-Back to Desktop or Back to VS Code for a session from those apps, and End
-background copy for one from a terminal, which shows the command to resume it.
+Try again in Desktop picks the session up where it left off. Stopping the copy of a
+babysat session ends its babysitting too. To hand it back to its app and keep it
+babysat, use ccbabysitter back. On the page, stop is End background copy for a
+session from a terminal, which shows the command to resume it.
 
 S is a session id, a short id, a name, or self. A full id always wins. A
 session that runs or is babysat wins over a conversation that is not running. A word

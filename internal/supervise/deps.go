@@ -134,6 +134,14 @@ type Deps struct {
 	// trust the folder, as hosts.TerminalLauncher.OpenTrust does, and
 	// returns the name of what it opened. Nil where none can be opened.
 	OpenTrustTerminal func(dir string) (string, error)
+	// OpenResumeTerminal opens the system's own terminal in dir with the
+	// claude CLI carrying on the session id there, as
+	// hosts.TerminalLauncher.OpenResume does, and returns the name of what
+	// it opened. Nil where none can be opened.
+	OpenResumeTerminal func(dir, id string) (string, error)
+	// CheckResumeTerminal says why OpenResumeTerminal could not, before
+	// anything is stopped for it. Nil is not asked.
+	CheckResumeTerminal func(dir, id string) error
 
 	// URL is the address this program is serving its page on, passed
 	// straight through to the view for display. The layer that owns the

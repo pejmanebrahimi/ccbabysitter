@@ -34,7 +34,8 @@ const (
 )
 
 // Decide is the whole reconcile policy for one watch against one snapshot.
-// A paused watch is never acted on. A watch with no live session at all
+// A paused watch is never acted on, nor is one handed back to its app, which
+// waits to run there. A watch with no live session at all
 // falls back to a background copy once it has been absent for
 // AbsentSweepsRequired sweeps in a row, and stays put otherwise. A watch
 // promised in place is left alone regardless of how many apps currently
@@ -48,7 +49,7 @@ const (
 // more than one background copy, that is Dedupe: the watch's own short id
 // is kept and the rest are stopped and removed.
 func Decide(w state.Watch, snap observe.Snapshot, absentCount int) Decision {
-	if w.Paused {
+	if w.Paused || w.HandedBackTo != "" {
 		return None
 	}
 	present := snap.All(w.SessionID)

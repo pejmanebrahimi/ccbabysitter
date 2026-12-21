@@ -499,12 +499,13 @@ func RCHint(h claude.Host, short string) string {
 
 // activeWatches counts the babysat sessions that are actually being kept
 // alive: every watch that is Watching, In background or Starting. A Stuck
-// watch, which is a paused one, is not keeping anything awake, so it counts
-// neither towards the request nor towards what the page says about it.
+// watch, which is a paused one, and one handed back to its app that does not
+// run there yet, are not keeping anything awake, so they count neither
+// towards the request nor towards what the page says about it.
 func activeWatches(watches []state.Watch) int {
 	n := 0
 	for _, w := range watches {
-		if !w.Paused {
+		if !w.Paused && w.HandedBackTo == "" {
 			n++
 		}
 	}

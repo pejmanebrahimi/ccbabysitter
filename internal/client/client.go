@@ -338,6 +338,12 @@ func (c *Client) Stop(ctx context.Context, id string) (supervise.Result, error) 
 	return c.action(ctx, id, "stop", nil)
 }
 
+// Back hands a session our background copy carries back to its app, as the
+// page does once its dialog is confirmed.
+func (c *Client) Back(ctx context.Context, id string) (supervise.Result, error) {
+	return c.action(ctx, id, "back", nil)
+}
+
 // Start is the page's New session: it starts a new background session in
 // dir on a machine with no display, trusting the folder for the claude CLI
 // first when trust is set.

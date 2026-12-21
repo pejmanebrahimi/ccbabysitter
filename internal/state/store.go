@@ -99,6 +99,11 @@ type Watch struct {
 	// frozen and stopped to be started again, kept while they count
 	// towards pausing it.
 	Freezes []time.Time `json:"freezes,omitempty"`
+	// HandedBackTo is the app the session was handed back to from the
+	// background, desktop, vscode or terminal, while it waits to run there
+	// again, and empty otherwise. HandedBackAt is when that was.
+	HandedBackTo claude.Host `json:"handedBackTo,omitempty"`
+	HandedBackAt time.Time   `json:"handedBackAt,omitzero"`
 }
 
 // State is the entire contents of state.json. A file written by another

@@ -25,7 +25,7 @@ The plugin pre-approves nothing, so Claude Code asks you before each command it 
 
 Without a card (Claude Code's own prompt still applies): `ccbabysitter version`, `ccbabysitter help`, `ccbabysitter list`, `ccbabysitter show`, `ccbabysitter activity`, `ccbabysitter babysit`, `ccbabysitter unbabysit`, `ccbabysitter retry` and `ccbabysitter open`.
 
-After asking you on a card: `ccbabysitter stop`, `ccbabysitter settings` changes, `ccbabysitter install`, `ccbabysitter uninstall` and `ccbabysitter quit`. It never runs `ccbabysitter reset`, and never installs anything.
+After asking you on a card: `ccbabysitter back`, `ccbabysitter stop`, `ccbabysitter settings` changes, `ccbabysitter install`, `ccbabysitter uninstall` and `ccbabysitter quit`. It never runs `ccbabysitter reset`, and never installs anything.
 
 On macOS it also runs `pmset -g batt`, once in a conversation, to see whether the computer is a laptop, so it can mention that closing the lid makes the computer sleep. Its output has no serial number.
 

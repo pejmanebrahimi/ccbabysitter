@@ -38,13 +38,14 @@ func (s *Supervisor) reconcile(ctx context.Context, snap observe.Snapshot) {
 
 	s.noteSleep(ctx)
 	defer s.markIdle()
+	changed := s.followHandBacks(snap)
 	s.countAbsence(snap)
 	if s.anyInDesktop() {
 		s.noteDesktopVersion()
 	}
 	s.followUpDesktop()
 
-	changed := s.settleLegacyPauses(snap)
+	changed = s.settleLegacyPauses(snap) || changed
 	// One pass resumes at most one absent session. Resuming is the slowest
 	// thing this program does, and a machine that has just woken up can
 	// find every watch absent at once; starting them one at a time lets the
@@ -142,6 +143,10 @@ func (s *Supervisor) countAbsence(snap observe.Snapshot) {
 	}
 	var gone, again []state.Watch
 	for _, w := range s.st.Watches {
+		// One handed back to its app is not missing while it waits there.
+		if w.HandedBackTo != "" {
+			continue
+		}
 		// A copy restarted to ask for Remote Control again is gone for a
 		// moment while its new process starts; that is not counted.
 		if s.justRespawned(w.SessionID) {

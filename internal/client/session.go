@@ -75,8 +75,9 @@ type Session struct {
 	// list: it runs nowhere and is not babysat, and ResumeCmd, or AttachCmd
 	// for a background session that was stopped, starts it again.
 	NotRunning bool `json:"notRunning,omitempty"`
-	// HandedBackTo is the app a conversation that is not running was
-	// handed back to in the last day: desktop, vscode or terminal.
+	// HandedBackTo is the app a session was handed back to, desktop, vscode
+	// or terminal: a babysat one until it runs again, and a conversation
+	// that is not running for a day.
 	HandedBackTo string `json:"handedBackTo,omitempty"`
 	procStart    string
 }
@@ -187,6 +188,7 @@ func Sessions(v supervise.View) []Session {
 			Status:        w.Status,
 			Babysat:       true,
 			State:         string(w.State),
+			HandedBackTo:  string(w.HandedBackTo),
 			NotResponding: w.NotResponding,
 			Tokens:        tokensOf(w.Stats),
 			Model:         w.Stats.Model,
