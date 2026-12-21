@@ -363,3 +363,82 @@ func TestOpenTrustRefusesARelativeFolder(t *testing.T) {
 		t.Fatalf("%v %+v", err, *calls)
 	}
 }
+
+// OpenResume carries a session on in a terminal in its folder, and the
+// window keeps a shell once Claude Code ends there.
+func TestOpenResume(t *testing.T) {
+	const id = "11111111-2222-4333-8444-555555555555"
+	const after = `; exec "${SHELL:-/bin/sh}"`
+	win := `C:\Users\dev\AppData\Local\Programs\claude\claude.exe`
+	for _, tc := range []struct {
+		name, os, dir string
+		have          map[string]string
+		app           string
+		want          []string
+	}{
+		{"linux", "linux", "/home/dev/my project", map[string]string{"claude": "/usr/bin/claude", "xterm": "/usr/bin/xterm"}, "a terminal",
+			[]string{"/usr/bin/xterm", "-e", "sh", "-c", "cd '/home/dev/my project' && /usr/bin/claude --resume " + id + after}},
+		{"windows terminal", "windows", `C:\work\shop`, map[string]string{"claude": win, "wt.exe": `C:\wt.exe`}, "Windows Terminal",
+			[]string{`C:\wt.exe`, "-d", `C:\work\shop`, "cmd.exe", "/k", "call", win, "--resume", id}},
+		{"windows console", "windows", `C:\work\shop`, map[string]string{"claude": win}, "a terminal",
+			[]string{"cmd.exe", "/c", "start", "", "/D", `C:\work\shop`, "cmd.exe", "/k", "call", win, "--resume", id}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.os != "windows" {
+				skipOnWindowsHost(t)
+			}
+			l, calls := fakeLauncher(t, tc.os, tc.have)
+			app, err := l.OpenResume(tc.dir, id)
+			if err != nil || app != tc.app || len(*calls) != 1 {
+				t.Fatalf("%q %v %+v", app, err, *calls)
+			}
+			got := append([]string{(*calls)[0].name}, (*calls)[0].args...)
+			if strings.Join(got, "|") != strings.Join(tc.want, "|") {
+				t.Fatalf("started %q, want %q", got, tc.want)
+			}
+		})
+	}
+	t.Run("darwin", func(t *testing.T) {
+		skipOnWindowsHost(t)
+		l, calls := fakeLauncher(t, "darwin", map[string]string{"claude": "/Users/dev/my tools/claude"})
+		if app, err := l.OpenResume("/Users/dev/ws", id); err != nil || app != "Terminal" {
+			t.Fatalf("%q %v", app, err)
+		}
+		script := (*calls)[0].args[2]
+		if ok, _ := filepath.Match(scriptPattern, filepath.Base(script)); !ok {
+			t.Fatalf("the script is not cleared like the others: %s", script)
+		}
+		body, err := os.ReadFile(script)
+		if want := "#!/bin/sh\ncd /Users/dev/ws && '/Users/dev/my tools/claude' --resume " + id + after + "\n"; err != nil || string(body) != want {
+			t.Fatalf("script:\n%s\nwant:\n%s", body, want)
+		}
+	})
+}
+
+// Neither a folder that is not a full path, an id that is not a session's,
+// nor a path a Windows command line would misread is handed to a terminal.
+func TestOpenResumeRefuses(t *testing.T) {
+	const id = "11111111-2222-4333-8444-555555555555"
+	l, calls := fakeLauncher(t, "linux", map[string]string{"claude": "/usr/bin/claude", "xterm": "/usr/bin/xterm"})
+	for _, c := range [][2]string{{"project", id}, {"/work", "x; rm -rf"}, {"/work", ""}} {
+		if _, err := l.OpenResume(c[0], c[1]); err == nil || len(*calls) != 0 {
+			t.Errorf("OpenResume(%q, %q): %v %+v", c[0], c[1], err, *calls)
+		}
+	}
+	l, calls = fakeLauncher(t, "windows", map[string]string{"claude": `C:\claude.exe`, "wt.exe": `C:\wt.exe`})
+	if _, err := l.OpenResume(`C:\a&b`, id); err == nil || len(*calls) != 0 {
+		t.Errorf("a folder cmd.exe would misread: %v %+v", err, *calls)
+	}
+	l, calls = fakeLauncher(t, "linux", map[string]string{"claude": "/usr/bin/claude", "xterm": "/usr/bin/xterm"})
+	l.IsDir = func(string) bool { return false }
+	if err := l.CheckResume("/work", id); err == nil {
+		t.Error("a folder that is gone")
+	}
+	if _, err := l.OpenResume("/work", id); err == nil || len(*calls) != 0 {
+		t.Errorf("a folder that is gone: %v %+v", err, *calls)
+	}
+	l, _ = fakeLauncher(t, "linux", map[string]string{"claude": "/usr/bin/claude"})
+	if err := l.CheckResume("/work", id); err == nil {
+		t.Error("no terminal program")
+	}
+}

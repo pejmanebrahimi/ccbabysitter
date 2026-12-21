@@ -57,8 +57,8 @@ func (s *Supervisor) stop(ctx context.Context, id string, via Via) Result {
 		return Result{Message: "That background copy has an id this program cannot use safely. Check `claude agents` and stop it by hand."}
 	}
 	name, origin := bg.Name, claude.HostBackground
-	// Stopping the copy of a watch that is In background is what the way
-	// back to its app does, so a stop that works hands it back.
+	// Stopping the copy of a watch that is In background leaves the session
+	// to be opened in its app again, and its Not running row names that app.
 	handing := w != nil && StateOf(*w, live) == StateInBackground
 	var kept *state.Watch
 	if w != nil {

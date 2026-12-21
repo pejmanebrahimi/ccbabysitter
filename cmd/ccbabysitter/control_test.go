@@ -53,6 +53,7 @@ func (e *ctlEngine) Unbabysit(id string, v supervise.Via) supervise.Result {
 	return e.act("unbabysit", id, v)
 }
 func (e *ctlEngine) Stop(id string, v supervise.Via) supervise.Result { return e.act("stop", id, v) }
+func (e *ctlEngine) Back(id string, v supervise.Via) supervise.Result { return e.act("back", id, v) }
 func (e *ctlEngine) ResumeWatch(id string, v supervise.Via) supervise.Result {
 	return e.act("retry", id, v)
 }
@@ -1124,5 +1125,26 @@ func TestShowAndListSayNotResponding(t *testing.T) {
 	_, out, _ = runCmd(t, env, "show", "worker", "--json")
 	if doc := oneJSON(t, out); doc["session"].(map[string]any)["notResponding"] != true {
 		t.Fatalf("show --json: %v", doc)
+	}
+}
+
+// back asks for --yes like stop, reaches the engine, and list says a
+// session that waits in its app is handed back.
+func TestBackAsksFirstAndListSaysHandedBack(t *testing.T) {
+	env, e, _ := testEnv(t)
+	code, _, errOut := runCmd(t, env, "back", "worker")
+	if code != 2 || !strings.Contains(errOut, "--yes") || len(e.calls) != 0 {
+		t.Fatalf("%d %q %v", code, errOut, e.calls)
+	}
+	if code, _, _ := runCmd(t, env, "back", "worker", "--yes"); code != 0 || len(e.calls) != 1 || e.calls[0] != "back "+cID4+" cli" {
+		t.Fatalf("%d %v", code, e.calls)
+	}
+	w := &e.view.Watches[1]
+	w.State, w.HandedBackTo, w.Host, w.Live = supervise.StateHandedBack, claude.HostTerminal, "", []claude.Host{}
+	if _, out, _ := runCmd(t, env, "list"); !strings.Contains(out, "handed back") {
+		t.Errorf("list:\n%s", out)
+	}
+	if _, out, _ := runCmd(t, env, "show", "worker"); !strings.Contains(out, "State: handed back") || !strings.Contains(out, "Handed back to: terminal") {
+		t.Errorf("show:\n%s", out)
 	}
 }

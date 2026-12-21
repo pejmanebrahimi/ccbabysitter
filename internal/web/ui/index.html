@@ -224,8 +224,13 @@
       <p class="line">Open it from the Claude Code panel's past conversations to carry on.</p>
       <p class="line warn">Remote Control stays off until you switch it on in the VS Code panel.</p>
     </div>
+    <div data-el="back-open" hidden>
+      <p class="line">The background copy ends, and a terminal opens with <span data-f="name"></span> in its folder.</p>
+      <p class="line warn">Remote Control stays off until you type /rc in the session.</p>
+    </div>
+    <p class="line" data-el="back-stays" hidden>It stays babysat. It is not brought back until it has run there again.</p>
     <div data-el="back-terminal" hidden>
-      <p class="line">The background copy ends.</p>
+      <p class="line">The background copy ends, and so does the babysitting.</p>
       <p class="line">Resume it in any terminal with this command.</p>
       <div class="attach">
         <code class="mono" data-f="resume"></code>
@@ -308,6 +313,11 @@
         <code class="mono" data-f="sshattach"></code>
         <button class="b small" data-act="copy-ssh">Copy</button>
       </div>
+      <div class="attach" data-el="resumebox" hidden>
+        <span class="k">Resume</span>
+        <code class="mono" data-f="resumecmd"></code>
+        <button class="b small" data-act="copy-resume">Copy</button>
+      </div>
       <dl class="stats">
         <div class="stat"><dt>CPU</dt><dd data-f="cpu"></dd></div>
         <div class="stat"><dt>Memory</dt><dd data-f="mem"></dd></div>
@@ -329,7 +339,8 @@
           <a class="way" role="menuitem" tabindex="-1" data-el="remote" target="_blank" rel="noopener noreferrer" hidden>Open on claude.ai<span class="ext"></span><small>Keeps it running in the background</small></a>
           <button class="way" role="menuitem" tabindex="-1" data-act="open-terminal" data-el="terminal" hidden><span data-f="terminal">Open in Terminal</span><small>Keeps it running in the background</small></button>
           <button class="way" role="menuitem" tabindex="-1" data-act="copy-attach" data-el="copyattach" hidden>Copy attach command<small class="mono" data-f="attachcmd"></small></button>
-          <button class="way" role="menuitem" tabindex="-1" data-act="back" data-el="endcopy" hidden>End background copy<small>Gives you a command to resume it in any terminal</small></button>
+          <button class="way" role="menuitem" tabindex="-1" data-act="back-terminal" data-el="backterminal" hidden><span data-f="backterminal">Back to Terminal</span><small>Ends the background copy, stays babysat</small></button>
+          <button class="way" role="menuitem" tabindex="-1" data-act="back" data-el="endcopy" hidden>End background copy<small>Also ends babysitting. Gives you a command to resume it</small></button>
         </div>
       </div>
       <button class="b" data-act="unbabysit" hidden>Unbabysit</button>

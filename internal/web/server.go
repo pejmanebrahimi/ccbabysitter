@@ -26,6 +26,7 @@ type Engine interface {
 	Babysit(id string, startAtLogin bool, via supervise.Via) supervise.Result
 	Unbabysit(id string, via supervise.Via) supervise.Result
 	Stop(id string, via supervise.Via) supervise.Result
+	Back(id string, via supervise.Via) supervise.Result
 	ResumeWatch(id string, via supervise.Via) supervise.Result
 	OpenTerminal(id string) supervise.Result
 	Start(dir string, trust bool, via supervise.Via) supervise.Result
@@ -147,6 +148,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/sessions/{id}/babysit", s.withID(s.handleBabysit))
 	mux.HandleFunc("POST /api/sessions/{id}/unbabysit", s.withID(s.handleUnbabysit))
 	mux.HandleFunc("POST /api/sessions/{id}/stop", s.withID(s.handleStop))
+	mux.HandleFunc("POST /api/sessions/{id}/back", s.withID(s.handleBack))
 	mux.HandleFunc("POST /api/sessions/{id}/resume-watch", s.withID(s.handleResumeWatch))
 	mux.HandleFunc("POST /api/sessions/{id}/open-terminal", s.withID(s.handleOpenTerminal))
 	mux.HandleFunc("POST /api/start", s.handleStart)
@@ -265,6 +267,12 @@ func (s *Server) handleUnbabysit(w http.ResponseWriter, r *http.Request, id stri
 
 func (s *Server) handleStop(w http.ResponseWriter, r *http.Request, id string) {
 	writeResult(w, s.engine.Stop(id, viaOf(r)))
+}
+
+// handleBack stops the session's background copy and hands the session back
+// to its app, still babysat.
+func (s *Server) handleBack(w http.ResponseWriter, r *http.Request, id string) {
+	writeResult(w, s.engine.Back(id, viaOf(r)))
 }
 
 func (s *Server) handleResumeWatch(w http.ResponseWriter, r *http.Request, id string) {

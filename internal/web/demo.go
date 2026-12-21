@@ -80,6 +80,9 @@ type demoItem struct {
 	backgroundCause string
 	paused          bool
 	pauseReason     string
+	// handedBackTo is the app the session was handed back to, while it
+	// waits to run there again.
+	handedBackTo claude.Host
 	// startsAt is the tick at which a watch that is Starting has its
 	// background copy running, or zero.
 	startsAt int
@@ -115,6 +118,7 @@ func (it *demoItem) watch() state.Watch {
 		OriginHost: it.originHost, OriginRemoteControl: it.originRC, HasSavedOptions: it.hasSaved,
 		WatchedSince: it.watchedSince, Paused: it.paused, PauseReason: it.pauseReason,
 		Failures: []time.Time{}, PromiseState: it.promiseState, BackgroundSince: it.backgroundSince, BackgroundCause: it.backgroundCause,
+		HandedBackTo: it.handedBackTo,
 	}
 }
 
@@ -506,7 +510,7 @@ func (d *DemoEngine) watchView(it *demoItem) supervise.WatchView {
 func (d *DemoEngine) activeWatches() int {
 	n := 0
 	for _, it := range d.items {
-		if it.watched && !it.paused {
+		if it.watched && !it.paused && it.handedBackTo == "" {
 			n++
 		}
 	}
@@ -626,6 +630,7 @@ func (d *DemoEngine) Unbabysit(id string, via supervise.Via) supervise.Result {
 		return supervise.Result{Message: label + " is running in the background. Stop the background copy instead."}
 	}
 	it.watched = false
+	it.handedBackTo = ""
 	it.promiseState = ""
 	it.paused = false
 	it.pauseReason = ""
@@ -669,6 +674,35 @@ func (d *DemoEngine) Stop(id string, via supervise.Via) supervise.Result {
 	d.log.Info(label, "stopped background copy "+short+via.Suffix())
 	d.changed(notify)
 	return supervise.Result{OK: true, Message: supervise.StopDone, ShortID: short}
+}
+
+// Back hands a babysat session its background copy carries back to its app,
+// as the real engine does on a Mac, and opens nothing. The session waits
+// from then on, since nothing opens it here.
+func (d *DemoEngine) Back(id string, via supervise.Via) supervise.Result {
+	d.mu.Lock()
+	it, ok := d.items[id]
+	if !ok || !it.watched || supervise.StateOf(it.watch(), it.live()) != supervise.StateInBackground {
+		d.mu.Unlock()
+		return supervise.Result{Message: supervise.BackRefused}
+	}
+	label, short, to := demoLabel(it), it.shortID, demoHandBackTo(it.originHost)
+	it.running = false
+	it.attached = false
+	it.promiseState = "inplace"
+	it.backgroundSince = time.Time{}
+	it.backgroundCause = ""
+	it.handedBackTo = to
+	notify := d.notify
+	d.mu.Unlock()
+
+	msg := supervise.BackDone(label, to)
+	if to == claude.HostTerminal {
+		msg = "Opened Terminal. " + msg
+	}
+	d.log.Info(label, "stopped background copy "+short+" and handed it back to "+demoHostLabel(to)+", still babysat"+via.Suffix())
+	d.changed(notify)
+	return supervise.Result{OK: true, Message: msg, ShortID: short}
 }
 
 // Start answers as the real engine does on a computer with a display, which

@@ -36,24 +36,67 @@ type desktopRecord struct {
 const maxDesktopRecord = 4 << 20
 
 // DesktopArchived reports whether Claude Desktop's record for the Claude
-// Code session id says it is archived. The records are the .json files two
-// folders down in dir (one folder for the account, one for the
-// organization), and ids are compared without regard to case. known is
-// false whenever no record says either way: dir is "" or cannot be read, no
-// record names id, or every record that does leaves isArchived out. A
-// record that says archived is enough. Short of that, a file that cannot be
-// read or parsed, or is too large, makes the answer unknown, since it might
-// be the record. The files are only read.
+// Code session id says it is archived. known is false whenever no record
+// says either way: dir is "" or cannot be read, no record names id, or
+// every record that does leaves isArchived out. A record that says archived
+// is enough. Short of that, a file that cannot be read or parsed, or is too
+// large, makes the answer unknown, since it might be the record. The files
+// are only read.
 func DesktopArchived(dir, id string) (archived, known bool) {
+	records, doubt := desktopRecordsOf(dir, id)
+	for _, r := range records {
+		if r.IsArchived == nil {
+			continue
+		}
+		if *r.IsArchived {
+			return true, true
+		}
+		known = true
+	}
+	return false, known && !doubt
+}
+
+// desktopDeletedPrefix begins the name of the file Claude Desktop leaves
+// where a session's record was when the session is deleted there. The rest
+// of the name is the Claude Code session id, and the file holds the time.
+const desktopDeletedPrefix = "deleted_"
+
+// DesktopDeleted reports whether the Claude Code session id was deleted in
+// Claude Desktop: Desktop left its marker for it, and no record names the
+// session, as one does when it was added to Desktop again. A file that
+// cannot be read or parsed, or is too large, might be such a record, so
+// beside one the marker does not count. The files are only read.
+func DesktopDeleted(dir, id string) bool {
 	if dir == "" || id == "" {
-		return false, false
+		return false
+	}
+	markers, err := filepath.Glob(filepath.Join(dir, "*", "*", desktopDeletedPrefix+"*"))
+	if err != nil {
+		return false
+	}
+	for _, m := range markers {
+		if strings.EqualFold(strings.TrimPrefix(filepath.Base(m), desktopDeletedPrefix), id) {
+			records, doubt := desktopRecordsOf(dir, id)
+			return len(records) == 0 && !doubt
+		}
+	}
+	return false
+}
+
+// desktopRecordsOf returns Claude Desktop's records for the Claude Code
+// session id. The records are the .json files two folders down in dir (one
+// folder for the account, one for the organization), and ids are compared
+// without regard to case. doubt is set when a file that might be one of
+// them cannot be read or parsed, or is too large.
+func desktopRecordsOf(dir, id string) (records []desktopRecord, doubt bool) {
+	if dir == "" || id == "" {
+		return nil, false
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "*", "*", "*.json"))
 	if err != nil {
-		return false, false
+		return nil, false
 	}
 	lower := []byte(strings.ToLower(id))
-	doubt := false
 	for _, f := range files {
 		if fi, err := os.Stat(f); err != nil || fi.Size() > maxDesktopRecord {
 			doubt = true
@@ -73,16 +116,9 @@ func DesktopArchived(dir, id string) (archived, known bool) {
 			doubt = true
 			continue
 		}
-		if !strings.EqualFold(r.CLISessionID, id) || r.IsArchived == nil {
-			continue
+		if strings.EqualFold(r.CLISessionID, id) {
+			records = append(records, r)
 		}
-		if *r.IsArchived {
-			return true, true
-		}
-		archived, known = false, true
 	}
-	if doubt {
-		return false, false
-	}
-	return archived, known
+	return records, doubt
 }

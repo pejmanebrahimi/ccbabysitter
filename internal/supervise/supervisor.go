@@ -197,6 +197,9 @@ type Supervisor struct {
 	// handedBack is every session handed back from the background to its
 	// app in the last day, by session id. It is only ever kept in memory.
 	handedBack map[string]handBack
+	// handBackLooked is when Claude Desktop's records were last read for
+	// babysat sessions that wait there.
+	handBackLooked time.Time
 	// versions is, by session id, what the loop remembers about each
 	// babysat session's Claude Code version, to leave a background session
 	// to Claude Code while it starts it again on a new version.

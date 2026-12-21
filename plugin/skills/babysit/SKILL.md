@@ -15,7 +15,7 @@ CC Babysitter is a separate program on this computer. For a session it babysits,
 - Claude Code asks the person before each command you run. When they decline one, do not run it another way, for example by its full path: say what it would have done, and ask what they want.
 - When you give the person a command to run, put it in its own code block in your reply, before any card. Never refer to a command you have not shown in that same reply, and never put it only on a card.
 - Ask the person with AskUserQuestion cards, never by asking them to type yes or no. Only where that tool is not available, ask the same question in plain words.
-- Ask on a card every time before `ccbabysitter stop`, `ccbabysitter settings NAME VALUE`, `ccbabysitter install`, `ccbabysitter uninstall --keep-files` and `ccbabysitter quit`. Never run `ccbabysitter reset` or `ccbabysitter uninstall` without `--keep-files`: both delete the saved state, and uninstall the program too. Explain what they delete and give the command for them to run.
+- Ask on a card every time before `ccbabysitter back`, `ccbabysitter stop`, `ccbabysitter settings NAME VALUE`, `ccbabysitter install`, `ccbabysitter uninstall --keep-files` and `ccbabysitter quit`. Never run `ccbabysitter reset` or `ccbabysitter uninstall` without `--keep-files`: both delete the saved state, and uninstall the program too. Explain what they delete and give the command for them to run.
 - Never install or update anything yourself.
 - Answer in the person's language. Say what CC Babysitter answered in plain words, but keep its commands exactly as written.
 - In a place with no shell (claude.ai chat or Cowork), say that this works only in Claude Code, on the computer CC Babysitter runs on, and stop.
@@ -68,7 +68,8 @@ When the person asks for the page, panel or dashboard, run `ccbabysitter open` s
 
 - Is it babysat? `ccbabysitter show <session> --json`: `babysat`, and `state` while it is.
 - Stop babysitting: `ccbabysitter unbabysit <session>`. Try a stuck one again: `ccbabysitter retry <session>`.
-- Stop a background copy: a card first, then `ccbabysitter stop <session> --yes`.
+- Hand a session back from the background to its app, still babysat: a card first, then `ccbabysitter back <session> --yes`. Then tell the person to open it there.
+- Stop a background copy, which ends the babysitting too: a card first, then `ccbabysitter stop <session> --yes`.
 - Settings: `ccbabysitter settings` shows them; a card first, then `ccbabysitter settings NAME VALUE`.
 - Quit, install or stop for good: ask on a card first, then run the command yourself; the person runs nothing here. Quitting lasts only until the next login (or boot, on a server) when start at login is on; to stop it for good, offer `ccbabysitter uninstall --keep-files`, which stops its background copy and removes start at login, and keeps the program and its settings. Never offer a settings change after quitting: CC Babysitter must be running to change a setting.
 - Remove CC Babysitter completely: explain that `ccbabysitter uninstall` deletes start at login, the state folder and the program, and that babysat sessions keep running, then give the command for them to run. It says what it deletes and asks them.

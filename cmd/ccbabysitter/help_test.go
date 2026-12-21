@@ -30,8 +30,8 @@ func TestEveryCommandInTheUsageHasHelp(t *testing.T) {
 			t.Errorf("no help page for %s", f[1])
 		}
 	}
-	if seen != 18 {
-		t.Errorf("found %d commands in the usage, want 18", seen)
+	if seen != 19 {
+		t.Errorf("found %d commands in the usage, want 19", seen)
 	}
 }
 
@@ -52,7 +52,7 @@ var longUsageLines = []string{"  ccbabysitter                 start CC Babysitte
 func TestHelpLinesFitAndAreASCII(t *testing.T) {
 	var all bytes.Buffer
 	printUsage(&all)
-	for _, name := range []string{"status", "list", "show", "babysit", "unbabysit", "retry", "stop", "activity", "settings", "open", "quit", "install", "uninstall", "reset", "version", "help"} {
+	for _, name := range []string{"status", "list", "show", "babysit", "unbabysit", "retry", "back", "stop", "activity", "settings", "open", "quit", "install", "uninstall", "reset", "version", "help"} {
 		printCommandHelp(&all, name)
 	}
 	for _, line := range strings.Split(all.String(), "\n") {
@@ -75,7 +75,7 @@ func TestHelpLinesFitAndAreASCII(t *testing.T) {
 func TestEveryExampleParses(t *testing.T) {
 	var all bytes.Buffer
 	printUsage(&all)
-	for _, name := range []string{"status", "list", "show", "babysit", "unbabysit", "retry", "stop", "activity", "settings", "open", "quit"} {
+	for _, name := range []string{"status", "list", "show", "babysit", "unbabysit", "retry", "back", "stop", "activity", "settings", "open", "quit"} {
 		printCommandHelp(&all, name)
 	}
 	inExamples := false
@@ -112,6 +112,7 @@ func TestHelpExitsZero(t *testing.T) {
 func TestStopAndActivityPagesSayTheirLimits(t *testing.T) {
 	for name, wants := range map[string][]string{
 		"stop":     {"background copy", "canStop", "show --json", `Claude Desktop shows "Claude Code crashed"`, "Try again in Desktop"},
+		"back":     {"stays babysat", "--yes", "Back to Desktop", "Try again in Desktop", "needs a display"},
 		"activity": {"500"},
 	} {
 		var b bytes.Buffer
@@ -208,7 +209,7 @@ func TestHelpStatesHowASessionWordIsRead(t *testing.T) {
 	if strings.Contains(u.String(), "4 no such session.") {
 		t.Errorf("usage still says 4 is only no such session")
 	}
-	for _, name := range []string{"show", "babysit", "unbabysit", "retry", "stop", "activity"} {
+	for _, name := range []string{"show", "babysit", "unbabysit", "retry", "back", "stop", "activity"} {
 		var b bytes.Buffer
 		printCommandHelp(&b, name)
 		flat := strings.Join(strings.Fields(b.String()), " ")

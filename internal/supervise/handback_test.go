@@ -42,6 +42,9 @@ func handBackFixture(t *testing.T, id, other string, origin claude.Host, stopErr
 		if strings.HasPrefix(strings.Join(args, " "), "stop ") && stopErr != nil {
 			return "error: no such session.", stopErr
 		}
+		if len(args) > 0 && args[0] == "agents" {
+			return "[]", nil
+		}
 		return "", nil
 	})
 	f.d.Now = clock.Now

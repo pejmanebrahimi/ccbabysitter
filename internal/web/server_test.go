@@ -46,6 +46,9 @@ func (f *fakeEngine) Babysit(id string, startAtLogin bool, via supervise.Via) su
 func (f *fakeEngine) Stop(id string, via supervise.Via) supervise.Result {
 	return f.answer("stop", id, via)
 }
+func (f *fakeEngine) Back(id string, via supervise.Via) supervise.Result {
+	return f.answer("back", id, via)
+}
 func (f *fakeEngine) Unbabysit(id string, via supervise.Via) supervise.Result {
 	return f.answer("unbabysit", id, via)
 }
@@ -184,7 +187,7 @@ func TestActionsCallTheEngine(t *testing.T) {
 	// A stop and opening a terminal are actions like any other: the guard
 	// stands in front of them and an id of the wrong shape never reaches
 	// the engine.
-	for _, action := range []string{"stop", "open-terminal"} {
+	for _, action := range []string{"stop", "back", "open-terminal"} {
 		r = postJSON(t, ts.URL+"/api/sessions/not-a-uuid/"+action, "")
 		if r.StatusCode != 404 || e.calls[len(e.calls)-1] != "open-terminal "+testID1 {
 			t.Fatal(action, r.StatusCode, e.calls)
@@ -242,12 +245,13 @@ func TestTheTrustRoute(t *testing.T) {
 	guardedRoute(t, "/api/trust")
 }
 
-// Stopping a background copy ends a running session and opening a terminal
-// starts a program, so the guard in front of both is pinned on its own: a
+// Stopping a background copy, or handing its session back, ends a running
+// process and opening a terminal starts a program, so the guard in front of
+// them is pinned on its own: a
 // request from another site, or one that is not JSON, never reaches the
 // engine.
-func TestTheStopAndOpenTerminalRoutesAreGuarded(t *testing.T) {
-	for _, action := range []string{"stop", "open-terminal"} {
+func TestTheStopBackAndOpenTerminalRoutesAreGuarded(t *testing.T) {
+	for _, action := range []string{"stop", "back", "open-terminal"} {
 		guardedRoute(t, "/api/sessions/"+testID1+"/"+action)
 	}
 }
@@ -635,7 +639,7 @@ func postVia(t *testing.T, url string) {
 
 func TestViaCLIReachesTheEngine(t *testing.T) {
 	ts, e, _ := newTS(t)
-	for _, route := range []string{"babysit", "unbabysit", "stop", "resume-watch"} {
+	for _, route := range []string{"babysit", "unbabysit", "stop", "back", "resume-watch"} {
 		e.via = ""
 		postVia(t, ts.URL+"/api/sessions/"+testID1+"/"+route+"?via=cli")
 		if e.via != supervise.ViaCLI {

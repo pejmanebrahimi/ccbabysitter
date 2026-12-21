@@ -1,7 +1,7 @@
 {
   "name": "ccbabysitter",
   "displayName": "CC Babysitter",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Babysit a session and walk away: if its app closes or crashes, CC Babysitter brings it back with Remote Control, still reachable from your phone. On a server, babysat sessions survive SSH drops and reboots. Works only in Claude Code; if CC Babysitter isn't installed yet, the plugin tells you where to get it.",
   "author": { "name": "Pejman Ebrahimi", "url": "https://github.com/pejmanebrahimi" },
   "homepage": "https://ccbabysitter.dev",

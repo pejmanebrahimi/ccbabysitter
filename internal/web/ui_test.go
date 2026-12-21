@@ -731,7 +731,9 @@ func TestTheBackgroundCard(t *testing.T) {
 		`<a class="way" role="menuitem" tabindex="-1" data-el="remote" target="_blank" rel="noopener noreferrer" hidden>Open on claude.ai<span class="ext"></span><small>Keeps it running in the background</small></a>`,
 		`<button class="way" role="menuitem" tabindex="-1" data-act="open-terminal" data-el="terminal" hidden><span data-f="terminal">Open in Terminal</span><small>Keeps it running in the background</small></button>`,
 		`<button class="way" role="menuitem" tabindex="-1" data-act="copy-attach" data-el="copyattach" hidden>Copy attach command<small class="mono" data-f="attachcmd"></small></button>`,
-		`<button class="way" role="menuitem" tabindex="-1" data-act="back" data-el="endcopy" hidden>End background copy<small>Gives you a command to resume it in any terminal</small></button>`,
+		`<button class="way" role="menuitem" tabindex="-1" data-act="back" data-el="endcopy" hidden>End background copy<small>Also ends babysitting. Gives you a command to resume it</small></button>`,
+		`<button class="way" role="menuitem" tabindex="-1" data-act="back-terminal" data-el="backterminal" hidden><span data-f="backterminal">Back to Terminal</span><small>Ends the background copy, stays babysat</small></button>`,
+		`<div class="attach" data-el="resumebox" hidden>`,
 	} {
 		if !strings.Contains(index, want) {
 			t.Errorf("index.html does not contain %s", want)
@@ -746,6 +748,8 @@ func TestTheBackgroundCard(t *testing.T) {
 		`setText(f(node, "terminal"), view.terminalLabel || "");`,
 		`setText(f(node, "attachcmd"), w.attachCmd || "");`,
 		`"/open-terminal"`,
+		`show(el(node, "resumebox"), w.state === "handedback" && w.handedBackTo === "terminal" && !!w.resumeCmd);`,
+		`"Babysat again once it runs there. Until then it is not brought back."`,
 		`node.classList.toggle("rescued", rescued)`,
 		`show(el(node, "attachbox"), !!w.attachCmd && !rescued)`,
 		// Remote Control that did not come up, after a restart or when none
@@ -1148,7 +1152,7 @@ console.log(updateCommand(undefined, commands));
 }
 
 // Back to the app a session came from ends the background copy after a
-// dialog that says what happens, in one of three versions.
+// dialog that says what happens, in one of four versions.
 func TestTheBackDialog(t *testing.T) {
 	index := readUI(t, "ui/index.html")
 	for _, want := range []string{
@@ -1162,7 +1166,10 @@ func TestTheBackDialog(t *testing.T) {
 		`<p class="line">Open it from the Claude Code panel's past conversations to carry on.</p>`,
 		`<p class="line warn">Remote Control stays off until you switch it on in the VS Code panel.</p>`,
 		`data-el="back-terminal"`,
-		`<p class="line">The background copy ends.</p>`,
+		`<p class="line">The background copy ends, and so does the babysitting.</p>`,
+		`data-el="back-open"`,
+		`<p class="line">The background copy ends, and a terminal opens with <span data-f="name"></span> in its folder.</p>`,
+		`<p class="line" data-el="back-stays" hidden>It stays babysat. It is not brought back until it has run there again.</p>`,
 		`<p class="line">Resume it in any terminal with this command.</p>`,
 		`<code class="mono" data-f="resume"></code>`,
 		`data-act="copy-resume"`,
@@ -1174,12 +1181,10 @@ func TestTheBackDialog(t *testing.T) {
 	}
 	app := readUI(t, "ui/app.js")
 	for _, want := range []string{
-		`"Back to Desktop"`, `"Back to VS Code"`, `label: "End background copy", go: "End background copy"`,
-		`" is back with Desktop. Open it from the sidebar, and press Try again if it shows as crashed."`,
-		`" is back with VS Code. Open it from past conversations."`,
+		`"Back to Desktop"`, `"Back to VS Code"`, `"Back to Terminal"`, `label: "End background copy"`,
 		`"Background copy ended. Paste the command in any terminal to carry on."`,
 		`onDialog($("#dlg-back"), doBack);`,
-		`"/stop"`,
+		`"/stop"`, `"/back"`,
 	} {
 		if !strings.Contains(app, want) {
 			t.Errorf("app.js does not contain %s", want)
@@ -1198,7 +1203,7 @@ func TestTheBackDialog(t *testing.T) {
 func TestTheWaysOn(t *testing.T) {
 	app := readUI(t, "ui/app.js")
 	for _, want := range []string{
-		`var ways = waysOn(kind, { remote: !!url, terminal: terminal, copy: copy });`,
+		`var ways = waysOn(kind, { remote: !!url, terminal: terminal, copy: copy, open: terminal });`,
 		`main.dataset.act = ways.main;`,
 		`show(el(node, "endcopy"), ways.endcopy);`,
 		`setText(main, ways.main === "open-terminal" ? view.terminalLabel : ways.main === "copy-attach" ? "Copy attach command" : BACK[kind].label);`,
@@ -1220,7 +1225,8 @@ func TestTheWaysOn(t *testing.T) {
 	cases := []struct{ kind, can, want string }{
 		{"desktop", `{ remote: true, terminal: true, copy: true }`, "back remote terminal copy"},
 		{"vscode", `{ remote: false, terminal: false, copy: true }`, "back copy"},
-		{"terminal", `{ remote: true, terminal: true, copy: true }`, "open-terminal remote copy endcopy"},
+		{"terminal", `{ remote: true, terminal: true, copy: true, open: true }`, "open-terminal remote copy backterminal endcopy"},
+		{"desktop", `{ remote: false, terminal: true, copy: true, open: true }`, "back terminal copy"},
 		{"terminal", `{ remote: true, terminal: false, copy: true }`, "copy-attach remote endcopy"},
 		{"terminal", `{ remote: false, terminal: false, copy: false }`, "back"},
 		{"terminal", `{ remote: true, terminal: false, copy: false }`, "back remote"},
@@ -1229,7 +1235,7 @@ func TestTheWaysOn(t *testing.T) {
 	}
 	var script strings.Builder
 	script.WriteString(fn + "\n")
-	script.WriteString(`function say(w) { return [w.main].concat(["remote", "terminal", "copy", "endcopy"].filter(function (k) { return w[k]; })).join(" "); }` + "\n")
+	script.WriteString(`function say(w) { return [w.main].concat(["remote", "terminal", "copy", "backterminal", "endcopy"].filter(function (k) { return w[k]; })).join(" "); }` + "\n")
 	for _, c := range cases {
 		fmt.Fprintf(&script, "console.log(say(waysOn(%q, %s)));\n", c.kind, c.can)
 	}

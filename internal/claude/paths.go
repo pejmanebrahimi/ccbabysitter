@@ -19,14 +19,28 @@ func Dir() string {
 // SessionsDir returns the directory holding per-process session files.
 func SessionsDir() string { return filepath.Join(Dir(), "sessions") }
 
-// SessionFileLeft reports whether the session file of the process pid is
-// still in dir, the folder SessionsDir names. Claude Code removes it when a
-// session ends in an orderly way, and a crash or a kill leaves it. Only a
-// file that is surely not there counts as removed: anything that stops the
-// look, such as a folder that cannot be read, counts as left.
+// SessionFileLeft reports whether a session file of the process pid is
+// still in dir, the folder SessionsDir names: its record, PID.json, or its
+// key, PID.*.key. Claude Code removes both when a session ends in an
+// orderly way, and a crash or a kill leaves them. The record of a crashed
+// one can be cleared away later, by the CLI listing its sessions, while its
+// key stays. Only files that are surely not there count as removed:
+// anything that stops the look, such as a folder that cannot be read,
+// counts as left.
 func SessionFileLeft(dir string, pid int) bool {
-	_, err := os.Stat(filepath.Join(dir, fmt.Sprintf("%d.json", pid)))
-	return !errors.Is(err, fs.ErrNotExist)
+	if _, err := os.Stat(filepath.Join(dir, fmt.Sprintf("%d.json", pid))); !errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), fmt.Sprintf("%d.", pid)) && strings.HasSuffix(e.Name(), ".key") {
+			return true
+		}
+	}
+	return false
 }
 
 // ProjectsDir returns the directory holding per-project transcript folders.

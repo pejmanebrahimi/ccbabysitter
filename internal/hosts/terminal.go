@@ -54,6 +54,8 @@ type TerminalLauncher struct {
 	// when PATH does not have it. Either left nil means only PATH is asked.
 	Getenv       func(string) string
 	IsExecutable func(string) bool
+	// IsDir reports whether a folder is there. Nil means it is not asked.
+	IsDir func(string) bool
 }
 
 // NewTerminalLauncher returns a launcher for this machine that writes its
@@ -69,6 +71,10 @@ func NewTerminalLauncher(dir string) *TerminalLauncher {
 		Now:          time.Now,
 		Getenv:       os.Getenv,
 		IsExecutable: claude.IsExecutable,
+		IsDir: func(dir string) bool {
+			fi, err := os.Stat(dir)
+			return err == nil && fi.IsDir()
+		},
 	}
 }
 
@@ -157,6 +163,83 @@ func (l *TerminalLauncher) OpenTrust(dir string) (string, error) {
 		}
 		return "", errors.New("no terminal program was found on PATH")
 	}
+}
+
+// OpenResume opens the operating system's own terminal in dir with the
+// Claude Code CLI carrying on the session id there, and returns the name of
+// what it opened. The window keeps a shell once Claude Code ends, as one the
+// person opened would, which is also what tells a session quit there from
+// one whose window was closed. It refuses whatever CheckResume does.
+func (l *TerminalLauncher) OpenResume(dir, id string) (string, error) {
+	cli, term, err := l.resumeWith(dir, id)
+	if err != nil {
+		return "", err
+	}
+	run := "cd " + ShellQuote(dir) + " && " + ShellQuote(cli) + " --resume " + id + `; exec "${SHELL:-/bin/sh}"`
+	switch l.OS {
+	case "darwin":
+		return "Terminal", l.openMacScript("attach-resume-*.command", run)
+	case "windows":
+		// With call first, what follows /k does not start with a quote,
+		// which cmd.exe would strip from a path with a parenthesis in it.
+		if term.path != "" {
+			return "Windows Terminal", l.Start(term.path, "-d", dir, "cmd.exe", "/k", "call", cli, "--resume", id)
+		}
+		return "a terminal", l.Start("cmd.exe", "/c", "start", "", "/D", dir, "cmd.exe", "/k", "call", cli, "--resume", id)
+	default:
+		return "a terminal", l.Start(term.path, term.flag, "sh", "-c", run)
+	}
+}
+
+// CheckResume reports why OpenResume could not open a terminal for the
+// session id in dir, and nil when it can be tried: id must be a session's,
+// dir a full path to a folder that is there, and the CLI and a terminal
+// found. On Windows a folder or CLI path that a command line would misread
+// is refused.
+func (l *TerminalLauncher) CheckResume(dir, id string) error {
+	_, _, err := l.resumeWith(dir, id)
+	return err
+}
+
+// foundTerminal is a terminal program and the flag after which it takes
+// the command to run. It is empty on macOS, and on Windows without Windows
+// Terminal, where the system opens its own.
+type foundTerminal struct{ path, flag string }
+
+// resumeWith finds the CLI and the terminal OpenResume uses, or says why it
+// cannot be done.
+func (l *TerminalLauncher) resumeWith(dir, id string) (cli string, term foundTerminal, err error) {
+	if !claude.ValidID(id) {
+		return "", term, errors.New("that is not a session id")
+	}
+	if !absFor(l.OS, dir) {
+		return "", term, errors.New("the session's folder is not a full path")
+	}
+	if l.IsDir != nil && !l.IsDir(dir) {
+		return "", term, errors.New("the session's folder is not there any more")
+	}
+	cli, ok := claude.Locator{OS: l.OS, LookPath: l.LookPath, Getenv: l.Getenv, IsExecutable: l.IsExecutable}.Find()
+	if !ok {
+		return "", term, errors.New("the Claude Code CLI was not found")
+	}
+	switch l.OS {
+	case "darwin":
+	case "windows":
+		if strings.ContainsAny(cli, windowsUnsafe) || strings.ContainsAny(dir, windowsUnsafe) {
+			return "", term, errors.New("the folder or the path to the Claude Code CLI has characters a Windows command line would misread")
+		}
+		if wt, err := l.LookPath("wt.exe"); err == nil {
+			term.path = wt
+		}
+	default:
+		for _, t := range linuxTerminals {
+			if path, err := l.LookPath(t.name); err == nil {
+				return cli, foundTerminal{path, t.flag}, nil
+			}
+		}
+		return "", term, errors.New("no terminal program was found on PATH")
+	}
+	return cli, term, nil
 }
 
 // absFor reports whether dir is a full path on the system goos, which is

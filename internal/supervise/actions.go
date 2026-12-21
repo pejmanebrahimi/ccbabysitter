@@ -71,6 +71,8 @@ func NotStuck(label string, st WatchState) string {
 		doing = "it is running in the background"
 	case StateStarting:
 		doing = "it is being started in the background"
+	case StateHandedBack:
+		doing = "it was handed back to its app and waits to be opened there"
 	}
 	return label + " is not stuck: " + doing + ". There is nothing to try again."
 }
@@ -201,15 +203,15 @@ func (s *Supervisor) setSettings(next state.Settings, via Via) Result {
 }
 
 // CanUnbabysit reports whether a watch in this state may be let go. With a
-// display, only a session still in its own app, or a Stuck watch, is let
-// go: once our copy carries a session, the way out is to stop that copy. A
+// display, only a session still in its own app or handed back to it, or a
+// Stuck watch, is let go: once our copy carries a session, the way out is to stop that copy. A
 // server has no app to hand a session back to, so there a watch may be let
 // go in every state but Starting, and what is left is an ordinary
 // background session. It is exported because the demonstration engine
 // follows the same rule.
 func CanUnbabysit(st WatchState, headless bool) bool {
 	switch st {
-	case StateWatching, StateStuck:
+	case StateWatching, StateStuck, StateHandedBack:
 		return true
 	case StateInBackground:
 		return headless

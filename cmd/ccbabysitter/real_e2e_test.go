@@ -177,7 +177,9 @@ func (r *realRun) startServe() {
 		// left in the temporary folder is harmless.
 		_ = os.RemoveAll(stateDir)
 	})
-	r.url = waitForBanner(t, out, done)
+	// The token a banner prints opens the page once. Without it, each
+	// command reads the key from the state folder.
+	r.url = withoutToken(waitForBanner(t, out, done))
 	r.env = controlEnv{stateDir: stateDir, self: func(supervise.View) (int, bool) { return 0, false }}
 }
 

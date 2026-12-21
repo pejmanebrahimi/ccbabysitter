@@ -519,3 +519,22 @@ func TestSnapshotsCarryLaterTimesWhenTheClockStandsStill(t *testing.T) {
 		t.Fatalf("got %v, want the clock's own %v", got, clock)
 	}
 }
+
+// A call its caller cut short is not the CLI failing to answer, so it is
+// not said in Activity.
+func TestAgentsCutShortIsNotASilence(t *testing.T) {
+	r := claude.NewFakeRunner(func([]string) (string, error) { return "", context.Canceled })
+	log, err := state.NewLog(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := New(func() [][]byte { return nil }, procs.NewFake(), r, log)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, ok := o.Agents(ctx); ok {
+		t.Fatal("answered")
+	}
+	if got := log.Recent(10, ""); len(got) != 0 {
+		t.Fatalf("%+v", got)
+	}
+}

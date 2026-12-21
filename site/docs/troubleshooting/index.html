@@ -72,13 +72,14 @@
         <li><a href="#brought-back">A session brought back in the background</a></li>
         <li><a href="#could-not-bring-back">A session could not be brought back</a></li>
         <li><a href="#desktop-says-background">Claude Desktop says the session is running in the background</a></li>
+        <li><a href="#handed-back">Handed back to its app</a></li>
         <li><a href="#phone-title">The phone shows another name for the session</a></li>
         <li><a href="#found-elsewhere">The session is running in an app again</a></li>
         <li><a href="#job-moved-on">A background session now runs another conversation</a></li>
         <li><a href="#extra-copies">More than one background copy</a></li>
         <li><a href="#adopted">Babysat on its own on a server</a></li>
         <li><a href="#nothing-to-bring-back">Nothing to bring back</a></li>
-        <li><a href="#archived-in-desktop">Archived in Claude Desktop</a></li>
+        <li><a href="#archived-in-desktop">Archived or deleted in Claude Desktop</a></li>
         <li><a href="#quit-in-terminal">Quit in its terminal</a></li>
         <li><a href="#not-logged-in">Claude Code is not logged in</a></li>
         <li><a href="#no-cli">The Claude Code CLI cannot be used</a></li>
@@ -168,7 +169,7 @@
     <p>When a babysat session's app goes away, CC Babysitter starts the same session again in the background, under the same id. When that can be told, the Activity line says why the session went down. For example, Claude Desktop closed or updated, the computer restarted, or Claude Code ended it after it sat idle. When nothing tells, the line says only that its process exited.</p>
     <p>When the computer runs short of memory, Claude Desktop pauses its idle sessions, several in the same moment, and keeps running. Sometimes more than one babysat session goes down in Claude Desktop together like that. Then Activity says Claude Desktop paused them, in one line for those sessions. A session that goes down alone while Claude Desktop runs on gets the plain line, since nothing tells a pause from a crash then. So does one first seen gone just after the computer woke, which may have ended at any time while it slept. Either way it keeps going in the background. <strong>Back to Desktop</strong> on its card takes it back there.</p>
     <p>After Claude Code updates itself, it moves each background session from a process on the old version to one on the new version. The session is gone for a moment. CC Babysitter leaves that to Claude Code for a minute, and says so in Activity. The minute counts only while the computer is awake. A session still gone after that is brought back as usual.</p>
-    <p>Nothing needs doing. Reach the session from your phone. To go back to its app, use the card's <strong>Back to Desktop</strong>, <strong>Back to VS Code</strong> or <strong>End background copy</strong>. Some lines give one of these reasons but do not say the session was resumed. Those mean it could not be brought back: see the next entry.</p>
+    <p>Nothing needs doing. Reach the session from your phone. To go back to its app, use the card's <strong>Back to Desktop</strong>, <strong>Back to VS Code</strong> or <strong>Back to Terminal</strong>. Some lines give one of these reasons but do not say the session was resumed. Those mean it could not be brought back: see the next entry.</p>
 
     <h2 id="could-not-bring-back">A session could not be brought back</h2>
     <ul class="msgs">
@@ -196,7 +197,18 @@
       <li><code>That session is running in the background</code></li>
     </ul>
     <p>Only one copy of a session runs at a time. While CC Babysitter's background copy carries it, Claude Desktop shows this when you open the session, and may show "Claude Code crashed" for it.</p>
-    <p>Press <strong>Back to Desktop</strong> on the session's card, or run <code>ccbabysitter stop</code> with the session and <code>--yes</code>. Then open the session from Claude Desktop's sidebar. If Desktop shows "Claude Code crashed", press Try again there, and the session carries on.</p>
+    <p>Press <strong>Back to Desktop</strong> on the session's card, or run <code>ccbabysitter back</code> with the session and <code>--yes</code>. Then open the session from Claude Desktop's sidebar. If Desktop shows "Claude Code crashed", press Try again there, and the session carries on. It stays babysat.</p>
+    <p>Desktop also lists other Claude Code sessions on the computer in its sidebar, background ones among them. Such a session still runs in the background while you look at it there, so its card on CC Babysitter's page keeps saying Background. Desktop only reads the conversation file, and CC Babysitter cannot tell that it does.</p>
+
+    <h2 id="handed-back">Handed back to its app</h2>
+    <ul class="msgs">
+      <li><code>Handed back to Desktop</code></li>
+      <li><code>Handed back to VS Code</code></li>
+      <li><code>Handed back to a terminal</code></li>
+      <li><code>and handed it back to ...</code></li>
+    </ul>
+    <p>You sent the session back from the background with <strong>Back to Desktop</strong>, <strong>Back to VS Code</strong> or <strong>Back to Terminal</strong>. It waits on the Babysat list for you to open it there. While it waits, it is not brought back. It does not keep the computer awake either, though other babysat sessions still do. Once it runs in an app again, it is babysat there as before.</p>
+    <p>If you no longer want it babysat, press <strong>Unbabysit</strong> on its card. If the terminal that opened was closed too soon, copy the command from the card and run it in any terminal.</p>
 
     <h2 id="phone-title">The phone shows another name for the session</h2>
     <p>After a session goes back to Claude Desktop, the Claude app on your phone may show Claude Code's automatic title for it. That replaces the name you gave it. It is the same session; only the name shown changes, and that name comes from Claude Code.</p>
@@ -248,20 +260,23 @@
     <p>The third, fourth and fifth lines are about a session shown as stuck for this reason, which ended before anything was said. Once a conversation is there for it, or it runs again, it is babysat again on its own.</p>
     <p>The last two lines mean the <code>claude</code> CLI refused to start the session again because its saved conversation is gone from disk. The CLI says this happens when a session ended while its background service was off and old transcripts were cleaned up. Trying again cannot help, so its babysitting ends at the first refusal.</p>
 
-    <h2 id="archived-in-desktop">Archived in Claude Desktop</h2>
+    <h2 id="archived-in-desktop">Archived or deleted in Claude Desktop</h2>
     <ul class="msgs">
       <li><code>archived in Claude Desktop</code></li>
       <li><code>was archived in Claude Desktop, so it is no longer babysat</code></li>
+      <li><code>deleted in Claude Desktop</code></li>
+      <li><code>was deleted in Claude Desktop, so it is no longer babysat</code></li>
     </ul>
     <p>Archiving a session in Claude Desktop ends it. When a babysat session in Claude Desktop ends, CC Babysitter reads Desktop's record of it. When that record says the session is archived, its babysitting ends, nothing is started in the background, and Activity says so. To babysit it after all, make sure Claude Desktop no longer lists it as archived, and open it there so it runs. Then press <strong>Babysit</strong>.</p>
-    <p>CC Babysitter only reads that record, and only on macOS. When the record cannot be read, the session is brought back as usual.</p>
+    <p>Deleting a session there ends it too, and Desktop leaves a note that it was deleted. CC Babysitter reads that note and ends the babysitting the same way. A deleted session cannot be opened from Desktop again.</p>
+    <p>CC Babysitter only reads what Desktop keeps, and only on macOS. When it cannot be read, a session whose conversation is still saved is brought back as usual.</p>
 
     <h2 id="quit-in-terminal">Quit in its terminal</h2>
     <ul class="msgs">
       <li><code>quit in its terminal</code></li>
       <li><code>was quit in its terminal, so it is no longer babysat and was not started again</code></li>
     </ul>
-    <p>Quitting a babysat session in its terminal, with <code>/exit</code> or Ctrl+C twice, ends its babysitting, and nothing is started in the background. CC Babysitter tells a quit from a lost window this way. After a quit, Claude Code has removed the session's file. The shell you started <code>claude</code> from still runs 10 seconds later. A closed window or a dropped SSH connection ends that shell too, and a crash or <code>kill -9</code> leaves the file behind. Those sessions are brought back as usual.</p>
+    <p>Quitting a babysat session in its terminal, with <code>/exit</code> or Ctrl+C twice, ends its babysitting, and nothing is started in the background. CC Babysitter tells a quit from a lost window this way. After a quit, Claude Code has removed the session's file. The shell you started <code>claude</code> from still runs 10 seconds later. A closed window or a dropped SSH connection ends that shell too, and a crash or <code>kill -9</code> leaves the file behind. Those sessions are brought back as usual. So is one that ends in the same moment as another Claude Code session starts, since that can clear the file away.</p>
     <p>Sometimes <code>claude</code> was not started from a shell, for example as the command of a new terminal window. Then a quit cannot be told from a closed window, and the session is brought back. To end such a session without a rescue, unbabysit it first. Ending <code>claude</code> from another window with a plain <code>kill</code> looks like a quit too, since Claude Code then closes in order. A quit in the first seconds after you press <strong>Babysit</strong> can come before CC Babysitter has noted the shell, and that session is brought back. To babysit a session you quit after all, run <code>claude --resume</code> with it in a terminal, then press <strong>Babysit</strong>.</p>
 
     <h2 id="not-logged-in">Claude Code is not logged in</h2>
