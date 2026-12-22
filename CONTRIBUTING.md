@@ -25,6 +25,14 @@ CCB_E2E=1 CCB_E2E_DIR=/path/to/trusted/folder go test ./cmd/ccbabysitter -run Te
 
 Every release passes it on Linux and Windows first. To run it on a machine without Go, build it with `go test -c ./cmd/ccbabysitter` (with `GOOS` and `GOARCH` set for that machine; on Windows it is `ccbabysitter.test.exe`) and run the program there with the same two variables set and `-test.run TestRealClaude -test.v`. Each run leaves two short conversations in Claude Code's own list on that machine.
 
+On Linux, `TestRealServiceRestart` checks the service: it installs a ccbabysitter program as the systemd user service, restarts the user's service manager with `sudo systemctl restart user@UID.service`, and checks that the service comes back by itself and answers. That restart ends every process the user's service manager runs, Claude Code's background sessions included, so run it only on a test machine, from a login that is not one of those processes, such as an ssh session; it refuses to run from a terminal the service manager started. It skips itself unless `CCB_E2E=1` is set and `CCB_E2E_BIN` names, as an absolute path, a ccbabysitter program built for that machine (`go build ./cmd/ccbabysitter`, not the test program). It needs `sudo` without a password, no ccbabysitter service installed and no copy running. It uses its own state folder, so the machine's is not touched, and uninstalls the service at the end. Every release passes it on Linux first:
+
+```
+CCB_E2E=1 CCB_E2E_BIN=/path/to/ccbabysitter ./ccbabysitter.test -test.run TestRealServiceRestart -test.v
+```
+
+If its uninstall fails, the test says so and keeps its folder, `~/.ccbabysitter-e2e-*`. Clean up by hand with that folder's program: `XDG_DATA_HOME=FOLDER/data FOLDER/ccbabysitter uninstall --yes`, then remove the folder.
+
 The writing of the README and the website is checked with [Vale](https://vale.sh), as CI does. Install it (`brew install vale`, or a release from its GitHub page), then run `vale README.md site` from the top of the tree. Error-level findings fail the check, and warnings and suggestions are advice. `.vale.ini` says which rules apply and why some are turned down, and the Go tests run Vale too when it is installed. The styles in `.vale/styles` are copied verbatim from their releases, and are the one exception to plain ASCII. A linter is only a floor: also read a changed page aloud, and check that it does one job.
 
 Some files are made from others: the plugin's references and the docs' command reference come from the help pages in `cmd/ccbabysitter/help.go`, and the docs' How it works page and the plugin's how-it-works file from sections of `README.md`. If you change either, run `go test ./cmd/ccbabysitter -update-reference` and commit what it rewrites. Until you do, a test fails.
