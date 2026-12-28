@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"strings"
 	"time"
 
@@ -167,6 +168,11 @@ func (d *Deps) resumeBackground(ctx context.Context, id, name, cwd string, hasSa
 			// Running it by hand cannot help, so no command is given.
 			return "", Result{Message: "Resume did not start: " + why(out, runErr), ConversationGone: true}
 		}
+		if folderGone(runErr, cwd) {
+			// The command a person would run by hand starts by going into
+			// the same folder, so none is given.
+			return "", Result{Message: "Resume did not start: its folder " + cwd + " no longer exists", FolderGone: true}
+		}
 		return "", Result{Message: fmt.Sprintf("Resume did not start: %s. Run by hand: %s", why(out, runErr), hosts.BackgroundResumeCommandIn(cwd, id))}
 	}
 
@@ -177,6 +183,21 @@ func (d *Deps) resumeBackground(ctx context.Context, id, name, cwd string, hasSa
 	clause := d.remoteControlClause(ctx, id, short, askedForRC)
 	msg += ". " + clause
 	return short, Result{OK: true, Message: msg, ShortID: short, RCPending: askedForRC && clause == rcNotConnectedYet}
+}
+
+// folderGone reports whether a resume could not be started because the
+// folder it was to run in does not exist. A program that could not be
+// started at all comes back as an *fs.PathError, never as an exit status,
+// and its folder is then looked at directly: the error itself differs by
+// system, a chdir error on Linux and macOS and a CreateProcess error on
+// Windows.
+func folderGone(err error, cwd string) bool {
+	var pe *fs.PathError
+	if cwd == "" || !errors.As(err, &pe) {
+		return false
+	}
+	_, statErr := os.Stat(cwd)
+	return errors.Is(statErr, fs.ErrNotExist)
 }
 
 // refusedAsAlreadyRunning reports whether the CLI turned a resume down

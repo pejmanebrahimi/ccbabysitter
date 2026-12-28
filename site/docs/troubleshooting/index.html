@@ -142,10 +142,11 @@
       <li><code>three failed resumes in five minutes</code></li>
       <li><code>three starts failed in five minutes</code></li>
       <li><code>it froze three times in two hours</code></li>
+      <li><code>its folder is gone</code></li>
       <li><code>stuck until you press Try again</code></li>
       <li><code>stuck until you press Try again. The frozen copy is left as it is</code></li>
     </ul>
-    <p>CC Babysitter stops trying when starting a session failed three times in five minutes, or its background copy froze three times in two hours. That way it never retries in a loop. Activity has the reason for the last failure.</p>
+    <p>CC Babysitter stops trying when starting a session failed three times in five minutes, or its background copy froze three times in two hours. That way it never retries in a loop. It also stops at the first try when the session's folder no longer exists. Activity has the reason for the last failure.</p>
     <p>Fix what the reason names, then press <strong>Try again</strong> on the card, or run <code>ccbabysitter retry</code> with the session. For a session stuck after freezing, Try again stops the copy only if it is still the same copy and still frozen. Then the session is started again. A copy that came back to life is only watched. <strong>Stop watching</strong> ends the babysitting instead.</p>
 
     <h2 id="brought-back">A session brought back in the background</h2>
@@ -184,12 +185,15 @@
       <li><code>stopped and removed copy ...</code></li>
       <li><code>Claude Code does not trust this folder</code></li>
       <li><code>it could not be brought back and is not running anywhere. Press Allow rescue on its card, or run ...</code></li>
+      <li><code>its folder is gone</code></li>
+      <li><code>Resume did not start: its folder ...</code></li>
+      <li><code>it could not be brought back and is not running anywhere, because its folder no longer exists: ...</code></li>
       <li><code>its folder is trusted now</code></li>
       <li><code>bringing it back in the background</code></li>
       <li><code>its session runs again</code></li>
       <li><code>babysitting it where it runs</code></li>
     </ul>
-    <p>Starting the session again in the background failed, and the line says why. A folder Claude Code does not trust stays that way until you give the OK, so CC Babysitter stops at the first refusal. Until then the session is stuck and runs nowhere. Press <strong>Allow rescue</strong> on its card, or run <code>ccbabysitter trust</code> with the folder, and the session comes back by itself within seconds. If you open the session in its app instead, it is babysat there again as before. Where it can, it ends with "Run by hand:" and the command to start the session yourself. For the usual reasons, see the entries on <a href="#wont-come-back">a folder that is not trusted</a>, <a href="#not-logged-in">logging in</a> and <a href="#no-cli">the CLI</a>.</p>
+    <p>Starting the session again in the background failed, and the line says why. A folder Claude Code does not trust stays that way until you give the OK, so CC Babysitter stops at the first refusal. Until then the session is stuck and runs nowhere. Press <strong>Allow rescue</strong> on its card, or run <code>ccbabysitter trust</code> with the folder, and the session comes back by itself within seconds. If you open the session in its app instead, it is babysat there again as before. Where it can, it ends with "Run by hand:" and the command to start the session yourself. A session whose folder was deleted, such as a worktree removed after its work was done, cannot start there either, so CC Babysitter also stops at the first try and the session is stuck. Put the folder back and press <strong>Try again</strong>, or stop babysitting it. For the usual reasons, see the entries on <a href="#wont-come-back">a folder that is not trusted</a>, <a href="#not-logged-in">logging in</a> and <a href="#no-cli">the CLI</a>.</p>
     <p>Claude Code sometimes starts a resume as a new copy of the session instead. CC Babysitter stops and removes that copy with <code>claude stop</code> and <code>claude rm</code>, and tries once more without flags. When it cannot, the line gives the commands to run by hand. After three failures in five minutes the session is <a href="#stuck">stuck</a>.</p>
 
     <h2 id="desktop-says-background">Claude Desktop says the session is running in the background</h2>

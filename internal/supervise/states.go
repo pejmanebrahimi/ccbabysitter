@@ -21,10 +21,11 @@ const (
 	// about to start, or start again, its background copy.
 	StateStarting WatchState = "starting"
 	// StateStuck means three starts failed within five minutes, its
-	// background copy froze three times within two hours, or the claude CLI
-	// refused to start it in a folder it does not trust. Nothing is tried
-	// again until the person asks, except that a session stuck on the trust
-	// comes back by itself once its folder is trusted or it runs again.
+	// background copy froze three times within two hours, the claude CLI
+	// refused to start it in a folder it does not trust, or its folder no
+	// longer exists. Nothing is tried again until the person asks, except
+	// that a session stuck on the trust comes back by itself once its
+	// folder is trusted or it runs again.
 	StateStuck WatchState = "stuck"
 	// StateHandedBack means the session's background copy was stopped to
 	// hand it back to its app, and it waits to run there. It is not brought

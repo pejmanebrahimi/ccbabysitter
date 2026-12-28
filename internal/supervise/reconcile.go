@@ -367,6 +367,15 @@ func (s *Supervisor) fallback(ctx context.Context, w state.Watch) (changed, atte
 		s.logAuto(label, UntrustedPause, "it could not be brought back and is not running anywhere. Press Allow rescue on its card, or run "+hosts.TrustFolderCommand(w.Cwd)+", and it comes back by itself.")
 		return true, true
 	}
+	// A folder that was deleted, such as a removed worktree, does not come
+	// back by itself either, so the session is stuck at once. Try again
+	// works once the folder is put back.
+	if res.FolderGone {
+		cur.Paused = true
+		cur.PauseReason = FolderGonePause + ": " + res.Message
+		s.logAuto(label, FolderGonePause, "it could not be brought back and is not running anywhere, because its folder no longer exists: "+w.Cwd+". Put the folder back and press Try again, or stop babysitting it.")
+		return true, true
+	}
 	// A saved conversation gone from disk does not come back either, and
 	// there is nothing the person can do on the card, so the babysitting
 	// ends at the first such answer, as for a session with nothing saved.
@@ -463,6 +472,10 @@ func (s *Supervisor) adoptRunningCopy(w state.Watch, row claude.AgentEntry) bool
 	s.logAuto(sessionLabel(w.Name, w.SessionID), "session found running elsewhere", res.Message)
 	return true
 }
+
+// FolderGonePause is the reason a watch is stuck when its resume could not
+// be started because the session's folder does not exist.
+const FolderGonePause = "its folder is gone"
 
 // UntrustedPause is the reason a watch is stuck when the claude CLI refused
 // to resume it because it does not trust the session's folder.
