@@ -40,7 +40,7 @@ The page and site tests run JavaScript under `node` and skip themselves when it 
 
 To look at the page without touching a real session: `go run ./cmd/ccbabysitter --demo`.
 
-`TestRealClaude` in `cmd/ccbabysitter` starts and stops real Claude Code sessions. It skips itself unless `CCB_E2E=1` is set; never set it on the user's own computer. It is for test machines only, as `CONTRIBUTING.md` says.
+`TestRealClaude` in `cmd/ccbabysitter` starts and stops real Claude Code sessions, and on Linux `TestRealServiceRestart` installs the service and restarts the user's service manager, which ends every process it runs. Both skip themselves unless `CCB_E2E=1` is set; never set it on the user's own computer. They are for test machines only, as `CONTRIBUTING.md` says.
 
 ## Rules
 

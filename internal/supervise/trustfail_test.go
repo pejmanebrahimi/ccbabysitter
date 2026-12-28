@@ -2,6 +2,8 @@ package supervise
 
 import (
 	"errors"
+	"io/fs"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -228,5 +230,113 @@ func TestAConversationGoneFromDiskEndsTheRescueAtOnce(t *testing.T) {
 	}
 	if said != 1 {
 		t.Fatalf("Activity does not say once why it cannot come back: %v", f.d.Log.Recent(20, ""))
+	}
+}
+
+// A session's folder that was deleted, such as a worktree removed after
+// its work was done, does not come back a few seconds later. The first
+// resume refused for it makes the session stuck at once, without two more
+// tries, and neither the reason nor Activity offers a "Run by hand"
+// command, since that command starts by going into the same folder.
+func TestAFolderGoneStopsTheRescueAtOnce(t *testing.T) {
+	// A program that could not be started in a missing folder: Linux and
+	// macOS name the folder, Windows names the program.
+	t.Run("chdir", func(t *testing.T) { folderGoneStopsAtOnce(t, "chdir", "") })
+	t.Run("fork-exec", func(t *testing.T) { folderGoneStopsAtOnce(t, "fork/exec", `C:\claude.exe`) })
+}
+
+func folderGoneStopsAtOnce(t *testing.T, op, path string) {
+	id := "5b5b5b5b-0000-4000-8000-00000000000a"
+	gone := filepath.Join(t.TempDir(), "removed-worktree")
+	if path == "" {
+		path = gone
+	}
+	f := newFixture(t, func(args []string) (string, error) {
+		a := strings.Join(args, " ")
+		switch {
+		case a == "agents --json":
+			return "[]", nil
+		case strings.HasPrefix(a, "--bg --resume"):
+			return "", &fs.PathError{Op: op, Path: path, Err: errors.New("the folder is missing")}
+		}
+		return "", nil
+	})
+	f.writeTranscript(t, gone, id)
+	s := New(*f.d)
+	s.addWatchForTest(state.Watch{SessionID: id, ShortID: "5b5b5b5b", Name: "demo-a10", Cwd: gone,
+		OriginHost: claude.HostBackground, PromiseState: "inplace", HasSavedOptions: true})
+	at := time.Now()
+	for i := 1; i <= 40; i++ {
+		s.reconcileForTest(observe.Snapshot{At: at.Add(time.Duration(i) * time.Second)})
+	}
+	if n := countCalls(f, "--bg --resume "); n != 1 {
+		t.Fatalf("want one try, got %d: %v", n, f.r.CallList())
+	}
+	w, ok := s.watchForTest(id)
+	if !ok || !w.Paused || !strings.HasPrefix(w.PauseReason, FolderGonePause) {
+		t.Fatalf("not stuck with the folder reason: %+v %v", w, ok)
+	}
+	if strings.Contains(w.PauseReason, "Run by hand") {
+		t.Fatalf("the reason offers a command that cannot work: %q", w.PauseReason)
+	}
+	said := false
+	for _, e := range f.d.Log.Recent(20, "") {
+		if strings.Contains(e.Message, "Run by hand") {
+			t.Fatalf("Activity offers a command that cannot work: %q", e.Message)
+		}
+		if e.Automatic && e.Reason == FolderGonePause && strings.Contains(e.Message, gone) && strings.Contains(e.Message, "not running anywhere") {
+			said = true
+		}
+	}
+	if !said {
+		t.Fatalf("Activity does not say the folder is gone: %v", f.d.Log.Recent(20, ""))
+	}
+}
+
+// A program that could not be started while its folder is still there,
+// such as a claude binary that went missing, is not taken for a folder
+// that is gone: the session is not stuck at the first failure, and the
+// line still gives the command to run by hand.
+func TestAStartFailureInAnExistingFolderIsNotAFolderGone(t *testing.T) {
+	id := "5b5b5b5b-0000-4000-8000-00000000000b"
+	dir := t.TempDir()
+	f := newFixture(t, func(args []string) (string, error) {
+		a := strings.Join(args, " ")
+		switch {
+		case a == "agents --json":
+			return "[]", nil
+		case strings.HasPrefix(a, "--bg --resume"):
+			return "", &fs.PathError{Op: "fork/exec", Path: "/usr/local/bin/claude", Err: fs.ErrNotExist}
+		}
+		return "", nil
+	})
+	f.writeTranscript(t, dir, id)
+	s := New(*f.d)
+	s.addWatchForTest(state.Watch{SessionID: id, ShortID: "5b5b5b5b", Name: "demo-a11", Cwd: dir,
+		OriginHost: claude.HostBackground, PromiseState: "inplace", HasSavedOptions: true})
+	// The passes come within the 10 second wait after a failure, so one
+	// try is all there is.
+	at := time.Now()
+	for i := 1; i <= 5; i++ {
+		s.reconcileForTest(observe.Snapshot{At: at.Add(time.Duration(i) * time.Second)})
+	}
+	if n := countCalls(f, "--bg --resume "); n != 1 {
+		t.Fatalf("want one try, got %d: %v", n, f.r.CallList())
+	}
+	w, ok := s.watchForTest(id)
+	if !ok || w.Paused || len(w.Failures) != 1 {
+		t.Fatalf("want one failure and not stuck: %+v %v", w, ok)
+	}
+	said := false
+	for _, e := range f.d.Log.Recent(20, "") {
+		if e.Reason == FolderGonePause {
+			t.Fatalf("taken for a folder that is gone: %q", e.Message)
+		}
+		if e.Automatic && strings.Contains(e.Message, "Run by hand: ") {
+			said = true
+		}
+	}
+	if !said {
+		t.Fatalf("Activity gives no command to run by hand: %v", f.d.Log.Recent(20, ""))
 	}
 }

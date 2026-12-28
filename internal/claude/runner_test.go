@@ -3,7 +3,10 @@ package claude
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -89,5 +92,19 @@ func TestExecRunnerTimesOut(t *testing.T) {
 	}
 	if elapsed > 3*time.Second {
 		t.Fatalf("Run took %v, expected the timeout to land within 3s", elapsed)
+	}
+}
+
+// Run in a folder that does not exist fails before anything is started,
+// with an *fs.PathError rather than an exit status, on every system. The
+// supervisor reads that, and then looks at the folder, to tell a session
+// whose folder is gone from a resume that failed for a passing reason. The
+// binary named is this test's own, which is never started.
+func TestExecRunnerInAMissingFolderFailsToStart(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+	out, err := ExecRunner{Bin: os.Args[0]}.Run(context.Background(), gone, "-test.run=^$")
+	var pe *fs.PathError
+	if !errors.As(err, &pe) || out != "" {
+		t.Fatalf("want an *fs.PathError and no output, got %#v, %q", err, out)
 	}
 }

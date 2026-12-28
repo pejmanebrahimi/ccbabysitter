@@ -2,6 +2,10 @@
 
 Versions follow MAJOR.MINOR.PATCH, with a pre-release such as 0.5.0-rc.1 published as MAJOR.MINOR.PATCH-<pre> under a heading of the same name. Patch for fixes with no visible change, minor for new or visibly changed behaviour, major when the state file or a flow changes so that old state is no longer valid. Bump when a build is handed out or put into use, not on every edit. Changes merged since the last release are listed under Unreleased until the next one.
 
+## 0.18.0 (2026-12-28)
+
+- Fixed: a babysat session whose folder was deleted, such as a worktree removed after its work was done, was tried three times in 30 seconds before it was shown as stuck, and each Activity line offered a "Run by hand" command that could not work, since it starts by going into that folder. It is now stuck at the first try, and Activity says the folder no longer exists. Put the folder back and press Try again, or stop babysitting it (#162).
+
 ## 0.17.0 (2026-12-21)
 
 - Fixed: a babysat terminal session that crashed or was killed could be taken for one quit on purpose, and was not brought back. On Windows any crash could end this way, and on other systems one followed within seconds by another Claude Code session starting. Since 0.16.0, CC Babysitter tells the two apart by a file a crash leaves, which Claude Code can clear away before the check. It now looks as soon as the session is gone, remembers what it saw, and also counts a second file that stays. When another session starts in the same moment, it brings the session back, since nothing then tells a quit (#6).

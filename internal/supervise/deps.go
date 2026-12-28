@@ -251,6 +251,9 @@ type Result struct {
 	// because the session's saved conversation is no longer on disk. It is
 	// read from the resume's own answer only. Never sent out.
 	ConversationGone bool `json:"-"`
+	// FolderGone is set when the resume could not be started because the
+	// session's folder does not exist. Never sent out.
+	FolderGone bool `json:"-"`
 	// RCPending is set when a resume asked for Remote Control and its
 	// bridge had not connected by the end of the wait. Never sent out.
 	RCPending bool `json:"-"`
