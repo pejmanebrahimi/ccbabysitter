@@ -8,7 +8,7 @@ The [docs](https://ccbabysitter.dev/docs/) have a ten-minute tutorial, how-to gu
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/page-dark.png">
-  <img alt="CC Babysitter's page: two babysat sessions, one kept running in the background after Claude Desktop closed, four other running sessions with a Babysit button each, and the Activity panel explaining every step." src="docs/images/page-light.png">
+  <img alt="CC Babysitter's page: two babysat sessions, one kept running in the background after Claude Desktop restarted for an update, four other running sessions with a Babysit button each, and the Activity panel explaining every step." src="docs/images/page-light.png">
 </picture>
 
 ## Why a babysitter?
